@@ -1,6 +1,23 @@
 import { createRecord, findRecords } from "../utils/repository.js";
 
-export const JOB_SYNC_SOURCES = ["adzuna", "remotive", "arbeitnow"] as const;
+export const JOB_SYNC_SOURCES = ["adzuna", "remotive", "arbeitnow", "jobicy"] as const;
+
+// Fetch limits that come from each provider's own terms. Remotive advises at most 4 fetches a day;
+// Jobicy asks for no more than one automated pass per hour.
+const SOURCE_LIMITS: Record<string, { maxPerDay: number; minMinutes: number }> = {
+  remotive: { maxPerDay: 4, minMinutes: 300 },
+  jobicy: { maxPerDay: 24, minMinutes: 60 }
+};
+
+export async function isSourceFetchAllowed(source: string, now = Date.now()) {
+  const limit = SOURCE_LIMITS[source];
+  if (!limit) return true;
+  const runs = await findRecords("jobSyncRuns", { source }, { sort: { startedAt: -1 }, limit: 50 });
+  // Slightly under 24h so a cron firing exactly a day later is not refused because of timer jitter.
+  const dayAgo = now - (24 * 60 - 5) * 60_000;
+  const recent = runs.map((run: any) => new Date(run.startedAt).getTime()).filter((time: number) => time > dayAgo);
+  return recent.length < limit.maxPerDay && !recent.some((time: number) => now - time < limit.minMinutes * 60_000);
+}
 export type JobSyncSource = (typeof JOB_SYNC_SOURCES)[number] | (string & {});
 export type JobSyncTrigger = "cron" | "startup" | "admin";
 
@@ -12,6 +29,10 @@ type ProviderResult = { syncedCount?: number; totalSynced?: number; message?: st
  */
 export async function runTrackedSync(source: JobSyncSource, triggeredBy: JobSyncTrigger, run: () => Promise<ProviderResult>) {
   const startedAt = new Date();
+  // Not recorded: a refused attempt never reached the provider and must not count against its limit.
+  if (!(await isSourceFetchAllowed(source, startedAt.getTime()))) {
+    return { source, status: "skipped" as const, importedCount: 0, error: "", message: "Provider fetch limit reached" };
+  }
   let status: "completed" | "failed" | "skipped" = "completed";
   let importedCount = 0;
   let message = "";

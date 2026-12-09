@@ -63,6 +63,7 @@ export function stripHtml(value: unknown): string {
     .replace(/<\s*(br|\/p|\/li|\/div|\/h[1-6])\s*\/?>/gi, "\n")
     .replace(/<\/?[^>]+(>|$)/g, " ")
     .replace(/&nbsp;/gi, " ")
+    .replace(/&#(\d{2,6});/g, (_match, code) => String.fromCodePoint(Math.min(Number(code), 0x10ffff)))
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")

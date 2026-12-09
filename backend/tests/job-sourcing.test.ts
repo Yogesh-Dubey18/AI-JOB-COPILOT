@@ -241,7 +241,7 @@ describe("job sync tracking", () => {
 
   it("isSyncFresh only when every source succeeded recently", async () => {
     expect(await isSyncFresh(5)).toBe(false);
-    for (const source of ["adzuna", "remotive", "arbeitnow"]) await runTrackedSync(source, "cron", async () => ({ syncedCount: 1 }));
+    for (const source of ["adzuna", "remotive", "arbeitnow", "jobicy"]) await runTrackedSync(source, "cron", async () => ({ syncedCount: 1 }));
     expect(await isSyncFresh(5)).toBe(true);
     expect(await isSyncFresh(5, Date.now() + 6 * 60 * 60 * 1000)).toBe(false);
     const [first] = await findRecords("jobSyncRuns", { source: "remotive" });

@@ -2,6 +2,7 @@ import cron from "node-cron";
 import { runFullAdzunaSync } from "../services/job-providers/adzuna.provider.js";
 import { syncRemotiveJobs } from "../services/job-providers/remotive.provider.js";
 import { syncArbeitnowJobs } from "../services/job-providers/arbeitnow.provider.js";
+import { syncJobicyJobs } from "../services/job-providers/jobicy.provider.js";
 import { isSyncFresh, runTrackedSync, type JobSyncTrigger } from "../services/job-sync.service.js";
 
 async function performCleanupsAndBackfill() {
@@ -19,7 +20,8 @@ async function runAllSyncs(triggeredBy: JobSyncTrigger) {
   const results = [
     await runTrackedSync("adzuna", triggeredBy, () => runFullAdzunaSync()),
     await runTrackedSync("remotive", triggeredBy, () => syncRemotiveJobs(50)),
-    await runTrackedSync("arbeitnow", triggeredBy, () => syncArbeitnowJobs())
+    await runTrackedSync("arbeitnow", triggeredBy, () => syncArbeitnowJobs()),
+    await runTrackedSync("jobicy", triggeredBy, () => syncJobicyJobs())
   ];
   for (const run of results) {
     if (run.status === "failed") console.error(`${run.source} sync failed: ${run.error}`);

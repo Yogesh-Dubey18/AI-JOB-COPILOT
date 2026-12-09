@@ -225,7 +225,6 @@ export async function refreshJobs(userId: string) {
   console.info(`Triggering manual job refresh for user ${userId}...`);
   try {
     const { syncAdzunaJobs } = await import("./job-providers/adzuna.provider.js");
-    const { syncRemotiveJobs } = await import("./job-providers/remotive.provider.js");
     const { syncArbeitnowJobs } = await import("./job-providers/arbeitnow.provider.js");
     
     let count = 0;
@@ -238,13 +237,7 @@ export async function refreshJobs(userId: string) {
       console.error("Manual refresh Adzuna sync failed:", err.message);
     }
 
-    // Quick sync: Remotive, 20 jobs
-    try {
-      const remotiveResult = await syncRemotiveJobs(20);
-      count += remotiveResult.syncedCount || 0;
-    } catch (err: any) {
-      console.error("Manual refresh Remotive sync failed:", err.message);
-    }
+    // Remotive is deliberately not fetched here: its terms limit fetches per day, so only the cron syncs it.
 
     // Quick sync: Arbeitnow
     try {

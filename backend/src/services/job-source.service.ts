@@ -393,7 +393,7 @@ function list(value: unknown) {
 function sourceType(source: string): JobSourceConfig["type"] {
   const lower = source.toLowerCase();
   if (lower.includes("csv")) return "csv";
-  if (lower.includes("api") || lower.includes("remotive") || lower.includes("arbeitnow") || lower.includes("adzuna")) return "api-provider";
+  if (lower.includes("api") || lower.includes("remotive") || lower.includes("arbeitnow") || lower.includes("adzuna") || lower.includes("jobicy")) return "api-provider";
   if (lower.includes("partner")) return "partner-feed";
   if (lower.includes("career")) return "company-careers";
   if (lower.includes("manual")) return "manual";
