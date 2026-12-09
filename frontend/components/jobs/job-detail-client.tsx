@@ -136,6 +136,12 @@ export function JobDetailClient({ jobId }: { jobId: string }) {
 
             {matchData ? (
               <div className="rounded-md border p-3">
+                <p className="font-semibold">Skills you already have</p>
+                <p className="text-sm text-muted-foreground">{matchData.matchedSkills?.length ? matchData.matchedSkills.join(", ") : "None found on your resume"}</p>
+              </div>
+            ) : null}
+            {matchData ? (
+              <div className="rounded-md border p-3">
                 <p className="font-semibold">Missing skills</p>
                 <p className="text-sm text-muted-foreground">{matchData.missingSkills?.length ? matchData.missingSkills.join(", ") : "None reported"}</p>
               </div>

@@ -27,7 +27,7 @@ describe("formatSalary", () => {
 describe("job detail shows only real data", () => {
   beforeEach(() => {
     vi.mocked(api.get).mockResolvedValue({ title: "Developer", company: "Acme", location: "Remote", jobType: "Full-time", skillsRequired: [], scamRiskScore: 0 });
-    vi.mocked(api.post).mockResolvedValue({ matchScore: 0, missingSkills: [] });
+    vi.mocked(api.post).mockResolvedValue({ matchScore: 0, missingSkills: [], matchedSkills: ["React"] });
   });
 
   it("shows no made-up score, skills or salary before matching", async () => {
@@ -44,6 +44,8 @@ describe("job detail shows only real data", () => {
     fireEvent.click(screen.getByRole("button", { name: /Match/ }));
     await waitFor(() => expect(screen.getByText("0%")).toBeInTheDocument());
     expect(screen.getByText("None reported")).toBeInTheDocument();
+    expect(screen.getByText("Skills you already have")).toBeInTheDocument();
+    expect(screen.getByText("React")).toBeInTheDocument();
   });
 });
 

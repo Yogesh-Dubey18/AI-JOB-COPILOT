@@ -1,7 +1,8 @@
 import { aiService } from "../ai/ai.service.js";
 import { ApiError } from "../utils/ApiError.js";
 import { createRecord, findOneRecord, findRecordById, findRecords } from "../utils/repository.js";
-import { getJob } from "./job.service.js";
+import { getJob, listJobs } from "./job.service.js";
+import { jobKeywords, keywordOverlap } from "../agents/grounding.js";
 import { scoreResumeForRole } from "./ats-scoring.service.js";
 import { computeSemanticFit } from "./semantic-match.service.js";
 
@@ -185,6 +186,45 @@ export async function matchJob(userId: string, jobId: string, resumeId?: string)
     semanticFit,
     applyReadinessScore
   });
+}
+
+export type RankedJob = {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  status: string;
+  /** null = not rated (no resume, or the posting lists no recognisable skills). Never a made-up number. */
+  matchScore: number | null;
+  matchedSkills: string[];
+  missingSkills: string[];
+};
+
+/**
+ * Rank recent jobs by real skill overlap with the user's latest resume.
+ * Deterministic and free: no AI call, so it is safe to run on every dashboard load.
+ */
+export async function rankJobsForResume(userId: string | undefined, limit = 12): Promise<{ hasResume: boolean; items: RankedJob[] }> {
+  const result = await listJobs({ userId, limit: 60 });
+  const jobs: any[] = result.items || [];
+  const resume = userId ? (await findRecords("resumes", { userId }, { limit: 1, sort: { createdAt: -1 } }))[0] : undefined;
+
+  const items = jobs.map((job): RankedJob => {
+    const base = {
+      id: String(job._id || job.id),
+      title: job.title || "Untitled role",
+      company: job.company || "Unknown company",
+      location: job.location || "",
+      status: job.status || "Discovered"
+    };
+    const keywords = jobKeywords(job);
+    if (!resume || keywords.length === 0) return { ...base, matchScore: null, matchedSkills: [], missingSkills: [] };
+    const { matched, missing, coverage } = keywordOverlap(resume, keywords);
+    return { ...base, matchScore: coverage, matchedSkills: matched.slice(0, 8), missingSkills: missing.slice(0, 5) };
+  });
+
+  items.sort((a, b) => (b.matchScore ?? -1) - (a.matchScore ?? -1));
+  return { hasResume: Boolean(resume), items: items.slice(0, limit) };
 }
 
 export { evaluateJobMatchWithAI, JobMatchSchema, type JobMatchResult } from "./ai.service.js";
