@@ -46,3 +46,39 @@ describe("job detail shows only real data", () => {
     expect(screen.getByText("None reported")).toBeInTheDocument();
   });
 });
+
+describe("save button", () => {
+  const job = { title: "Developer", company: "Acme", location: "Remote", jobType: "Full-time", skillsRequired: [], scamRiskScore: 0 };
+  function mockApps(list: any[]) {
+    vi.mocked(api.get).mockImplementation(async (path: string) => (path === "/applications" ? list : job) as any);
+  }
+
+  beforeEach(() => {
+    vi.mocked(api.post).mockReset().mockResolvedValue({});
+    (api as any).delete = vi.fn().mockResolvedValue({});
+  });
+
+  it("saves the job when it is not tracked yet", async () => {
+    mockApps([]);
+    renderDetail();
+    const button = await screen.findByRole("button", { name: "Save this job" });
+    await waitFor(() => expect(button).not.toBeDisabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/applications", { jobId: "j1", company: "Acme", role: "Developer", status: "Saved" }));
+  });
+
+  it("removes the job from saved when clicked again", async () => {
+    mockApps([{ _id: "a1", jobId: "j1", status: "Saved" }]);
+    renderDetail();
+    const button = await screen.findByRole("button", { name: "Remove this job from saved" });
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(button);
+    await waitFor(() => expect((api as any).delete).toHaveBeenCalledWith("/applications/a1"));
+  });
+
+  it("does not let you un-save a job you already applied to", async () => {
+    mockApps([{ _id: "a1", jobId: "j1", status: "Applied" }]);
+    renderDetail();
+    expect(await screen.findByRole("button", { name: "Applied" })).toBeDisabled();
+  });
+});

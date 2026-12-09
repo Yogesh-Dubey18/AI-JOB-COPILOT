@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Braces, Briefcase, FileText, MapPin, ShieldAlert, Sparkles, Wallet } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +43,20 @@ function FitRow({
 export function JobDetailClient({ jobId }: { jobId: string }) {
   const job = useQuery({ queryKey: ["job", jobId], queryFn: () => api.get<any>("/jobs/" + jobId), retry: false });
   const match = useMutation({ mutationFn: () => api.post<any>("/jobs/" + jobId + "/match", {}) });
+  const qc = useQueryClient();
+  const apps = useQuery({ queryKey: ["applications"], queryFn: () => api.get<any[]>("/applications"), retry: false });
+  const tracked = (Array.isArray(apps.data) ? apps.data : []).find((a: any) => String(a.jobId) === jobId);
+  const applied = !!tracked && tracked.status !== "Saved";
+  const saved = !!tracked && tracked.status === "Saved";
+  const toggleSaved = useMutation({
+    mutationFn: () => saved
+      ? api.delete("/applications/" + (tracked._id || tracked.id))
+      : api.post("/applications", { jobId, company: job.data?.company, role: job.data?.title, status: "Saved" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["applications"] });
+      void qc.invalidateQueries({ queryKey: ["jobs"] });
+    }
+  });
   const data = job.data;
   const matchData = match.data;
   const matchScore = typeof matchData?.matchScore === "number" ? matchData.matchScore : null;
@@ -59,7 +73,17 @@ export function JobDetailClient({ jobId }: { jobId: string }) {
         <div className="flex flex-wrap gap-2">
           <Link href={"/jobs/" + jobId + "/tailor-resume"}><Button><FileText className="h-4 w-4" /> Tailor resume</Button></Link>
           <Button variant="outline" onClick={() => match.mutate()}><Sparkles className="h-4 w-4" /> Match</Button>
-          <Button title="Save job" aria-label="Save this job" variant="outline" className="w-10 px-0"><Bookmark className="h-4 w-4" /></Button>
+          <Button
+            title={applied ? "Applied" : saved ? "Remove from saved" : "Save job"}
+            aria-label={applied ? "Applied" : saved ? "Remove this job from saved" : "Save this job"}
+            aria-pressed={saved}
+            variant="outline"
+            className="w-10 px-0"
+            disabled={!data || applied || toggleSaved.isPending}
+            onClick={() => toggleSaved.mutate()}
+          >
+            <Bookmark className={"h-4 w-4 " + (saved || applied ? "fill-primary text-primary" : "")} />
+          </Button>
         </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-[1.4fr_.8fr]">
