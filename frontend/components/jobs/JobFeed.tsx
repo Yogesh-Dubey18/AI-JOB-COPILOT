@@ -49,13 +49,13 @@ export function DashboardJobFeed() {
           return (
             <div key={job.id} className="bg-card border border-border rounded-xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
               <div>
-                <div className="flex justify-between items-start gap-2">
-                  <h3 className="font-semibold text-lg">{job.title}</h3>
-                  <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${
+                <div className="flex flex-col items-start gap-2">
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                     !rated ? "bg-muted text-muted-foreground" : (job.matchScore as number) >= 70 ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
                   }`}>
                     {rated ? `${job.matchScore}% skills match` : "Not rated"}
                   </span>
+                  <h3 className="font-semibold text-lg break-words">{job.title}</h3>
                 </div>
                 <p className="text-sm text-muted-foreground mt-1">{[job.company, job.location].filter(Boolean).join(" • ")}</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">

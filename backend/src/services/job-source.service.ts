@@ -212,6 +212,17 @@ export const externalJobProviders: ExternalJobProviderConfig[] = [
     capabilities: { search: true, easyApply: false, statusTracking: false, oauthImport: false },
     policy: "Synchronize global software development and tech listings using Arbeitnow free tier APIs without credentials.",
     notes: "Global developer jobs aggregator."
+  },
+  {
+    id: "jobicy",
+    name: "Jobicy Jobs API",
+    type: "api-provider",
+    trustBaseline: 80,
+    requiresReview: false,
+    envVars: [],
+    capabilities: { search: true, easyApply: false, statusTracking: false, oauthImport: false },
+    policy: "Synchronize remote listings from the free Jobicy API (at most once an hour). Each listing links back to Jobicy and the original apply page.",
+    notes: "Remote jobs aggregator. Credit and apply link are shown on every listing."
   }
 ];
 

@@ -1,5 +1,7 @@
 import { JobDetailClient } from "@/components/jobs/job-detail-client";
 
-export default function JobDetailPage({ params }: { params: { jobId: string } }) {
-  return <JobDetailClient jobId={params.jobId} />;
+// Next 16: route params are a Promise and must be awaited.
+export default async function JobDetailPage({ params }: { params: Promise<{ jobId: string }> }) {
+  const { jobId } = await params;
+  return <JobDetailClient jobId={jobId} />;
 }

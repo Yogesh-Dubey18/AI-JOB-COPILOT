@@ -360,8 +360,8 @@ describe("frontend pages", () => {
     });
   });
 
-  it("job detail page renders", () => {
-    renderWithProviders(<JobDetailPage params={{ jobId: "job-1" }} />);
+  it("job detail page renders", async () => {
+    renderWithProviders(await JobDetailPage({ params: Promise.resolve({ jobId: "job-1" }) }));
     expect(screen.getByText(/Job detail/i)).toBeInTheDocument();
   });
 
@@ -955,8 +955,8 @@ describe("frontend pages", () => {
     });
   }, 10000);
 
-  it("public portfolio page renders loading state", () => {
-    renderWithProviders(<PublicPortfolioPage params={{ slug: "demo" }} />);
+  it("public portfolio page renders loading state", async () => {
+    renderWithProviders(await PublicPortfolioPage({ params: Promise.resolve({ slug: "demo" }) }));
     expect(screen.getByText(/Loading portfolio/i)).toBeInTheDocument();
   });
 
@@ -2055,7 +2055,7 @@ describe("public portfolio page /u/[slug]", () => {
       return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
     });
 
-    renderWithProviders(<PublicPortfolioPage params={{ slug: "test-slug" }} />);
+    renderWithProviders(await PublicPortfolioPage({ params: Promise.resolve({ slug: "test-slug" }) }));
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Test Candidate" })).toBeInTheDocument();

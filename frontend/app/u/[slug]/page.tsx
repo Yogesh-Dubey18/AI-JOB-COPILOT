@@ -5,11 +5,11 @@ import { PublicPortfolioClient } from "./public-portfolio-client";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://ai-job-copilot-frontend.vercel.app";
 
 type PublicPortfolioPageProps = {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 };
 
 export async function generateMetadata({ params }: PublicPortfolioPageProps): Promise<Metadata> {
-  const slug = params.slug;
+  const { slug } = await params;
   try {
     const data = await fetchPublicPortfolio(slug);
     if (!data) {
@@ -63,6 +63,7 @@ function defaultMetadata(slug: string): Metadata {
   };
 }
 
-export default function PublicPortfolioPage({ params }: PublicPortfolioPageProps) {
-  return <PublicPortfolioClient slug={params.slug} />;
+export default async function PublicPortfolioPage({ params }: PublicPortfolioPageProps) {
+  const { slug } = await params;
+  return <PublicPortfolioClient slug={slug} />;
 }

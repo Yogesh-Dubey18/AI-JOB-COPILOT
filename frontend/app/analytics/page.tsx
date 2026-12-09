@@ -11,6 +11,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { api } from "@/lib/api";
 
+/** "totalSavedJobs" -> "Saved jobs", "applicationVelocity" -> "Application velocity". */
+function humanizeKey(key: string) {
+  const words = key.replace(/^total/, "").replace(/([a-z])([A-Z])/g, "$1 $2").trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export default function AnalyticsPage() {
   const analytics = useQuery({ queryKey: ["analytics"], queryFn: () => api.get<any>("/analytics/overview"), retry: false });
   const data = analytics.data || {};
@@ -19,7 +25,7 @@ export default function AnalyticsPage() {
     <AppShell>
       <PageHeading title="Analytics dashboard" description="Track saved jobs, applied, shortlisted, interviews, rejected, offers, response rate, ATS trend, sources, missing skills, and weekly activity." />
       <div className="mb-5 grid gap-4 md:grid-cols-3 xl:grid-cols-6">
-        {["totalSavedJobs", "totalApplied", "totalShortlisted", "totalInterviews", "totalRejected", "totalOffers"].map((key) => <MetricCard key={key} label={key} value={data[key] || 0} />)}
+        {["totalSavedJobs", "totalApplied", "totalShortlisted", "totalInterviews", "totalRejected", "totalOffers"].map((key) => <MetricCard key={key} label={humanizeKey(key)} value={data[key] || 0} />)}
       </div>
       <div className="mb-5 grid gap-4 md:grid-cols-4">
         <MetricCard label="Job-search health" value={typeof health.healthScore === "number" ? health.healthScore + "/100" : "Not enough data"} icon={<HeartPulse className="h-5 w-5" />} hint={typeof health.healthScore === "number" ? health.healthLevel : "Track an application or analyse a resume"} />
@@ -34,7 +40,7 @@ export default function AnalyticsPage() {
             {typeof health.healthScore === "number" ? <Progress value={health.healthScore} /> : <p className="text-sm text-muted-foreground">{health.summary || "Not enough data yet to score your job search."}</p>}
             <div className="grid gap-2 text-sm sm:grid-cols-2">
               {Object.entries(health.scoreBreakdown || {}).map(([key, value]) => (
-                <div key={key} className="rounded-md border p-2"><span className="text-muted-foreground">{key}</span><span className="float-right font-semibold">{String(value)}</span></div>
+                <div key={key} className="rounded-md border p-2"><span className="text-muted-foreground">{humanizeKey(key)}</span><span className="float-right font-semibold">{String(value)}</span></div>
               ))}
             </div>
           </CardContent>

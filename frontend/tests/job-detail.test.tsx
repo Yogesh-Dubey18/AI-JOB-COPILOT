@@ -39,6 +39,13 @@ describe("job detail shows only real data", () => {
     expect(screen.getByText(/Scam risk 0 • Source trust —/)).toBeInTheDocument();
   });
 
+  it("keeps paragraph breaks in the job description", async () => {
+    vi.mocked(api.get).mockResolvedValue({ title: "Developer", company: "Acme", description: "First part" + String.fromCharCode(10) + "Second part", skillsRequired: [] });
+    renderDetail();
+    const description = await screen.findByText(/First part/);
+    expect(description.className).toContain("whitespace-pre-line");
+  });
+
   it("shows a real score of zero after matching", async () => {
     renderDetail();
     fireEvent.click(screen.getByRole("button", { name: /Match/ }));

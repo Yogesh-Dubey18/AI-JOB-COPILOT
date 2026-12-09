@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
  * with the jobId pre-populated via search params.
  * This avoids duplicating the application kit UI.
  */
-export default function ApplicationKitJobPage({ params }: { params: { jobId: string } }) {
-  redirect(`/apply-assistant?jobId=${encodeURIComponent(params.jobId)}`);
+export default async function ApplicationKitJobPage({ params }: { params: Promise<{ jobId: string }> }) {
+  const { jobId } = await params;
+  redirect(`/apply-assistant?jobId=${encodeURIComponent(jobId)}`);
 }

@@ -91,7 +91,7 @@ export function JobDetailClient({ jobId }: { jobId: string }) {
           <CardHeader><CardTitle>Job description</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             {data ? <SourceAttribution job={data} /> : null}
-            <p className="text-sm text-muted-foreground">{data?.description}</p>
+            <p className="whitespace-pre-line text-sm text-muted-foreground">{data?.description}</p>
             <div className="flex flex-wrap gap-2">
               {(data?.skillsRequired || []).map((skill: string) => <Badge key={skill}>{skill}</Badge>)}
             </div>

@@ -83,3 +83,11 @@ describe("Jobicy provider", () => {
     expect((await syncJobicyJobs()).error).toBe("blocked");
   });
 });
+
+describe("job source readiness", () => {
+  it("lists every live feed we actually sync from, including Jobicy", async () => {
+    const { listJobSourceReadiness } = await import("../src/services/job-source.service.js");
+    const live = listJobSourceReadiness().externalProviders.filter((source: any) => source.isLive).map((source: any) => source.name);
+    expect(live).toEqual(expect.arrayContaining(["Remotive Jobs API", "Arbeitnow Jobs API", "Jobicy Jobs API"]));
+  });
+});
