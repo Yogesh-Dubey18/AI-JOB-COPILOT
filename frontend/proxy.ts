@@ -35,7 +35,7 @@ function matchesProtectedRoute(pathname: string) {
   return protectedRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
   if (pathname === "/skill-gap" || pathname === "/learning-roadmap") {
     const url = req.nextUrl.clone();
