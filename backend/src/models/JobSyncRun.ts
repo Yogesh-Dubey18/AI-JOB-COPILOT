@@ -5,7 +5,7 @@ const JobSyncRunSchema = new Schema(
     source: { type: String, required: true, index: true },
     status: { type: String, enum: ["completed", "failed", "skipped"], required: true, index: true },
     triggeredBy: { type: String, enum: ["cron", "startup", "admin"], default: "cron" },
-    startedAt: { type: Date, required: true, index: true },
+    startedAt: { type: Date, required: true },
     completedAt: { type: Date },
     durationMs: { type: Number, default: 0 },
     importedCount: { type: Number, default: 0 },

@@ -1,4 +1,4 @@
-import { FilterQuery, Model } from "mongoose";
+import { QueryFilter, Model } from "mongoose";
 import { isDbReady } from "../config/db.js";
 import { UserModel } from "../models/User.js";
 import { ProfileModel } from "../models/Profile.js";
@@ -131,7 +131,7 @@ export async function createRecord(collection: CollectionName, data: Record<stri
 
 export async function findRecords(collection: CollectionName, filter: Record<string, any> = {}, options: { limit?: number; skip?: number; sort?: Record<string, 1 | -1> } = {}): Promise<any[]> {
   if (isDbReady()) {
-    let query = modelMap[collection].find(filter as FilterQuery<any>).lean();
+    let query = modelMap[collection].find(filter as QueryFilter<any>).lean();
     if (options.sort) query = query.sort(options.sort);
     if (options.skip) query = query.skip(options.skip);
     if (options.limit) query = query.limit(options.limit);
@@ -149,7 +149,7 @@ export async function findRecords(collection: CollectionName, filter: Record<str
 
 export async function findOneRecord(collection: CollectionName, filter: Record<string, any> = {}): Promise<any | null> {
   if (isDbReady()) {
-    return modelMap[collection].findOne(filter as FilterQuery<any>).lean();
+    return modelMap[collection].findOne(filter as QueryFilter<any>).lean();
   }
   const row = memory[collection].find((doc) => matches(doc, filter));
   return row ? clone(row) : null;
@@ -165,7 +165,7 @@ export async function findRecordById(collection: CollectionName, id: string): Pr
 
 export async function updateRecord(collection: CollectionName, id: string, data: Record<string, any>): Promise<any | null> {
   if (isDbReady()) {
-    return modelMap[collection].findByIdAndUpdate(id, data, { new: true }).lean();
+    return modelMap[collection].findByIdAndUpdate(id, data, { returnDocument: "after" }).lean();
   }
   const index = memory[collection].findIndex((doc) => String(doc._id) === String(id));
   if (index === -1) return null;
@@ -184,7 +184,7 @@ export async function deleteRecord(collection: CollectionName, id: string): Prom
 
 export async function deleteRecords(collection: CollectionName, filter: Record<string, any> = {}): Promise<{ deletedCount: number }> {
   if (isDbReady()) {
-    const result = await modelMap[collection].deleteMany(filter as FilterQuery<any>);
+    const result = await modelMap[collection].deleteMany(filter as QueryFilter<any>);
     return { deletedCount: result.deletedCount || 0 };
   }
   const before = memory[collection].length;
@@ -194,7 +194,7 @@ export async function deleteRecords(collection: CollectionName, filter: Record<s
 
 export async function countRecords(collection: CollectionName, filter: Record<string, any> = {}): Promise<number> {
   if (isDbReady()) {
-    return modelMap[collection].countDocuments(filter as FilterQuery<any>);
+    return modelMap[collection].countDocuments(filter as QueryFilter<any>);
   }
   return memory[collection].filter((doc) => matches(doc, filter)).length;
 }

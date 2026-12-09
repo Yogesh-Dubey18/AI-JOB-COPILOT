@@ -2,9 +2,9 @@ import { defineConfig } from "vitest/config";
 import path from "node:path";
 
 export default defineConfig({
-  esbuild: {
-    jsx: "automatic",
-    jsxImportSource: "react"
+  // Vite 8 (Vitest 5) transforms with oxc instead of esbuild.
+  oxc: {
+    jsx: { runtime: "automatic", importSource: "react" }
   },
   test: {
     environment: "jsdom",
