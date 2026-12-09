@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { fetchPublicPortfolio } from "@/lib/server-api";
 import { PublicPortfolioClient } from "./public-portfolio-client";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://ai-job-copilot-frontend.vercel.app";
@@ -9,19 +10,12 @@ type PublicPortfolioPageProps = {
 
 export async function generateMetadata({ params }: PublicPortfolioPageProps): Promise<Metadata> {
   const slug = params.slug;
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || "https://ai-job-copilot-backend-l6ut.onrender.com/api";
-
   try {
-    const response = await fetch(`${apiBase}/portfolios/public/${encodeURIComponent(slug)}`, {
-      next: { revalidate: 3600 }
-    });
-
-    if (!response.ok) {
+    const data = await fetchPublicPortfolio(slug);
+    if (!data) {
       return defaultMetadata(slug);
     }
 
-    const json = await response.json();
-    const data = json?.data || json;
     const title = String(data?.title || data?.displayName || data?.hero || "Career Portfolio");
     const headline = String(data?.headline || data?.bio || "Professional career portfolio built with AI Job Copilot.");
     const canonicalUrl = `${SITE_URL}/u/${slug}`;
