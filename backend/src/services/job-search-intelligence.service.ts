@@ -69,22 +69,22 @@ export async function getJobSearchIntelligence(userId: string) {
   const offerRate = interviewCount ? Math.round((offers / interviewCount) * 100) : 0;
   const rejectionRate = applied.length ? Math.round((rejected / applied.length) * 100) : 0;
   const topMissingSkills = aggregateTerms([...matches, ...analyses], ["missingSkills", "missingKeywords"]);
-  const scoreBreakdown = {
-    profile: clampScore(profileScore),
-    resume: clampScore(latestAts),
-    applicationVelocity: clampScore((appliedLast7 / 10) * 100),
-    followUpHygiene: clampScore(100 - Math.min(100, followUpsDue.length * 20 + staleApplications.length * 10)),
-    interviewConversion: clampScore(responseRate * 2),
-    skillFocus: clampScore(100 - Math.min(80, topMissingSkills.length * 10))
-  };
-  const healthScore = clampScore(
-    scoreBreakdown.profile * 0.18 +
-    scoreBreakdown.resume * 0.2 +
-    scoreBreakdown.applicationVelocity * 0.18 +
-    scoreBreakdown.followUpHygiene * 0.18 +
-    scoreBreakdown.interviewConversion * 0.16 +
-    scoreBreakdown.skillFocus * 0.1
-  );
+  // Only components backed by real data count. An empty account used to score 28/100 because
+  // "no follow-ups due" and "no missing skills" were treated as perfect results.
+  const components: { key: string; score: number; weight: number; measured: boolean }[] = [
+    { key: "profile", score: clampScore(profileScore), weight: 0.18, measured: Boolean(profile) },
+    { key: "resume", score: clampScore(latestAts), weight: 0.2, measured: analyses.length > 0 },
+    { key: "applicationVelocity", score: clampScore((appliedLast7 / 10) * 100), weight: 0.18, measured: applications.length > 0 },
+    { key: "followUpHygiene", score: clampScore(100 - Math.min(100, followUpsDue.length * 20 + staleApplications.length * 10)), weight: 0.18, measured: active.length > 0 },
+    { key: "responseRate", score: clampScore(responseRate * 2), weight: 0.16, measured: applied.length > 0 },
+    { key: "skillFocus", score: clampScore(100 - Math.min(80, topMissingSkills.length * 10)), weight: 0.1, measured: matches.length > 0 || analyses.length > 0 }
+  ];
+  const measured = components.filter((item) => item.measured);
+  const totalWeight = measured.reduce((sum, item) => sum + item.weight, 0);
+  const scoreBreakdown = Object.fromEntries(measured.map((item) => [item.key, item.score]));
+  const healthScore: number | null = totalWeight > 0
+    ? clampScore(measured.reduce((sum, item) => sum + item.score * item.weight, 0) / totalWeight)
+    : null;
   const bestNextActions = [
     profileScore < 80 ? "Complete the remaining profile fields for better matching." : "",
     latestAts < 80 ? "Improve or tailor the latest resume before the next batch." : "",
@@ -101,7 +101,7 @@ export async function getJobSearchIntelligence(userId: string) {
   ].filter(Boolean);
   return {
     healthScore,
-    healthLevel: level(healthScore),
+    healthLevel: healthScore === null ? "Not enough data" : level(healthScore),
     scoreBreakdown,
     funnel: {
       saved: applications.filter((app: any) => app.status === "Saved").length,
@@ -127,6 +127,8 @@ export async function getJobSearchIntelligence(userId: string) {
     topMissingSkills,
     bestNextActions: bestNextActions.length ? bestNextActions : ["Keep applying to well-matched roles and track each next step."],
     riskFlags,
-    summary: `Job-search health is ${level(healthScore).toLowerCase()} at ${healthScore}/100.`
+    summary: healthScore === null
+      ? "Not enough data yet to score your job search. Track an application or analyse a resume to get started."
+      : `Job-search health is ${level(healthScore).toLowerCase()} at ${healthScore}/100.`
   };
 }

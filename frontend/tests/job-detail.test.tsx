@@ -36,7 +36,7 @@ describe("job detail shows only real data", () => {
     expect(screen.getByText("Not matched yet")).toBeInTheDocument();
     expect(screen.queryByText("88%")).not.toBeInTheDocument();
     expect(screen.queryByText("Missing skills")).not.toBeInTheDocument();
-    expect(screen.getByText(/Scam risk 0 • Trust —/)).toBeInTheDocument();
+    expect(screen.getByText(/Scam risk 0 • Source trust —/)).toBeInTheDocument();
   });
 
   it("shows a real score of zero after matching", async () => {

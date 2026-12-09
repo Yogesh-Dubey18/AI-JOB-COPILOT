@@ -167,8 +167,8 @@ export function JobCard({ job, isSaved = false, isApplied = false }: JobCardProp
         {/* Meta row */}
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           {formatSalary(job) ? <span>{formatSalary(job)}</span> : null}
-          <span className={`flex items-center gap-1 ${trustColor}`}>
-            <ShieldCheck className="h-3.5 w-3.5" />Trust {job.trustScore ?? "—"}/100
+          <span className={`flex items-center gap-1 ${trustColor}`} title="Estimated from where the listing comes from and a few basic checks. It does not verify this specific company or posting.">
+            <ShieldCheck className="h-3.5 w-3.5" />Source trust {job.trustScore ?? "—"}/100
           </span>
           {job.experienceLevel ? <span>{job.experienceLevel}</span> : null}
           {job.jobType ? <span>{job.jobType}</span> : null}

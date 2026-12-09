@@ -38,3 +38,24 @@ describe("tailored resume 'before' score", () => {
     expect(typeof result.beforeAtsScore).toBe("number");
   });
 });
+
+describe("job-search health score", () => {
+  it("is null for an account with no data instead of a made-up number", async () => {
+    const { getJobSearchIntelligence } = await import("../src/services/job-search-intelligence.service.js");
+    const result = await getJobSearchIntelligence("64b0000000000000000000bb");
+    expect(result.healthScore).toBeNull();
+    expect(result.healthLevel).toBe("Not enough data");
+    expect(result.scoreBreakdown).toEqual({});
+    expect(result.summary).toMatch(/Not enough data/);
+  });
+
+  it("only counts components that have real data", async () => {
+    const { getJobSearchIntelligence } = await import("../src/services/job-search-intelligence.service.js");
+    const userId = "64b0000000000000000000cc";
+    await createRecord("resumeAnalyses", { userId, atsScore: 60, missingKeywords: [] });
+    const result = await getJobSearchIntelligence(userId);
+    // Only the resume (60) and skill focus (100) are measured; follow-up hygiene must not pad the score.
+    expect(Object.keys(result.scoreBreakdown).sort()).toEqual(["resume", "skillFocus"]);
+    expect(result.healthScore).toBe(Math.round((60 * 0.2 + 100 * 0.1) / 0.3));
+  });
+});

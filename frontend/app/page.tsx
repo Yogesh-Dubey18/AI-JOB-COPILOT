@@ -116,7 +116,7 @@ export default function LandingPage() {
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-sm font-semibold text-primary">Job matching preview</p>
+            <p className="text-sm font-semibold text-primary">Job matching preview <span className="ml-1 rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">Example data</span></p>
             <h2 className="mt-2 text-2xl font-bold">Rank jobs before applying</h2>
             <div className="mt-5 space-y-3">
               {[

@@ -146,9 +146,10 @@ export function JobDetailClient({ jobId }: { jobId: string }) {
                 <p className="text-sm text-muted-foreground">{matchData.missingSkills?.length ? matchData.missingSkills.join(", ") : "None reported"}</p>
               </div>
             ) : null}
-            <div className="flex items-center gap-2 text-sm">
-              <ShieldAlert className="h-4 w-4 text-warning" /> Scam risk {data?.scamRiskScore ?? "—"} • Trust {data?.trustScore ?? "—"}
+            <div className="flex items-center gap-2 text-sm" title="Estimated from where the listing comes from and a few basic checks. It does not verify this specific company or posting.">
+              <ShieldAlert className="h-4 w-4 text-warning" /> Scam risk {data?.scamRiskScore ?? "—"} • Source trust {data?.trustScore ?? "—"}
             </div>
+            <p className="text-xs text-muted-foreground">Estimated from where the listing comes from and a few basic checks. It does not verify this specific company or posting. Always check the official posting before sharing personal details or paying anything.</p>
           </CardContent>
         </Card>
       </div>

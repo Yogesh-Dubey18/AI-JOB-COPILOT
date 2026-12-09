@@ -22,7 +22,7 @@ export default function AnalyticsPage() {
         {["totalSavedJobs", "totalApplied", "totalShortlisted", "totalInterviews", "totalRejected", "totalOffers"].map((key) => <MetricCard key={key} label={key} value={data[key] || 0} />)}
       </div>
       <div className="mb-5 grid gap-4 md:grid-cols-4">
-        <MetricCard label="Job-search health" value={(health.healthScore || 0) + "/100"} icon={<HeartPulse className="h-5 w-5" />} hint={health.healthLevel || "Needs data"} />
+        <MetricCard label="Job-search health" value={typeof health.healthScore === "number" ? health.healthScore + "/100" : "Not enough data"} icon={<HeartPulse className="h-5 w-5" />} hint={typeof health.healthScore === "number" ? health.healthLevel : "Track an application or analyse a resume"} />
         <MetricCard label="Response rate" value={(data.responseRate || 0) + "%"} />
         <MetricCard label="Interview rate" value={(data.interviewRate || 0) + "%"} />
         <MetricCard label="Offer rate" value={(data.offerRate || 0) + "%"} />
@@ -31,7 +31,7 @@ export default function AnalyticsPage() {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2 text-base"><HeartPulse className="h-4 w-4" />Health score</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <Progress value={health.healthScore || 0} />
+            {typeof health.healthScore === "number" ? <Progress value={health.healthScore} /> : <p className="text-sm text-muted-foreground">{health.summary || "Not enough data yet to score your job search."}</p>}
             <div className="grid gap-2 text-sm sm:grid-cols-2">
               {Object.entries(health.scoreBreakdown || {}).map(([key, value]) => (
                 <div key={key} className="rounded-md border p-2"><span className="text-muted-foreground">{key}</span><span className="float-right font-semibold">{String(value)}</span></div>
