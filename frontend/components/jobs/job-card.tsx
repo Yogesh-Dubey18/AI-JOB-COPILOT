@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { formatSalary } from "@/lib/format-salary";
+import { SourceAttribution } from "@/components/jobs/source-attribution";
 import { GenerateResumeModal } from "@/components/resume/GenerateResumeModal";
 
 function SourceBadge({ sourceType, source }: { sourceType?: string; source?: string }) {
@@ -26,6 +28,14 @@ function SourceBadge({ sourceType, source }: { sourceType?: string; source?: str
     return (
       <span className="inline-flex items-center rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
         <CheckCircle2 className="mr-1 h-3 w-3" /> via Remotive
+      </span>
+    );
+  }
+
+  if (sourceLower.includes("jobicy")) {
+    return (
+      <span className="inline-flex items-center rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
+        <CheckCircle2 className="mr-1 h-3 w-3" /> via Jobicy
       </span>
     );
   }
@@ -117,6 +127,8 @@ export function JobCard({ job, isSaved = false, isApplied = false }: JobCardProp
           </div>
         </div>
 
+        <SourceAttribution job={job} />
+
         {/* Match explanation */}
         {job.whyMatched ? (
           <p className="text-xs text-muted-foreground"><Sparkles className="mr-1 inline h-3 w-3 text-primary" />{job.whyMatched}</p>
@@ -154,9 +166,7 @@ export function JobCard({ job, isSaved = false, isApplied = false }: JobCardProp
 
         {/* Meta row */}
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          {(job.salaryMin || job.salaryMax) ? (
-            <span>INR {job.salaryMin?.toLocaleString()} – {job.salaryMax?.toLocaleString()}</span>
-          ) : null}
+          {formatSalary(job) ? <span>{formatSalary(job)}</span> : null}
           <span className={`flex items-center gap-1 ${trustColor}`}>
             <ShieldCheck className="h-3.5 w-3.5" />Trust {job.trustScore ?? "—"}/100
           </span>

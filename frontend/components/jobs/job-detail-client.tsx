@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { api } from "@/lib/api";
+import { formatSalary } from "@/lib/format-salary";
+import { SourceAttribution } from "@/components/jobs/source-attribution";
 
 type FitDetail = { score: number; reason: string };
 
@@ -43,13 +45,16 @@ export function JobDetailClient({ jobId }: { jobId: string }) {
   const match = useMutation({ mutationFn: () => api.post<any>("/jobs/" + jobId + "/match", {}) });
   const data = job.data;
   const matchData = match.data;
+  const matchScore = typeof matchData?.matchScore === "number" ? matchData.matchScore : null;
+  const salary = formatSalary(data);
 
   return (
     <AppShell>
       <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row">
         <div>
           <h1 className="text-2xl font-bold md:text-3xl">{data?.title || "Job detail"}</h1>
-          <p className="mt-2 text-muted-foreground">{data?.company} • {data?.location} • {data?.jobType}</p>
+          <p className="mt-2 text-muted-foreground">{[data?.company, data?.location, data?.jobType].filter(Boolean).join(" • ")}</p>
+          {job.isError ? <p className="mt-2 text-sm text-red-600">Could not load this job. It may have expired or been removed.</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={"/jobs/" + jobId + "/tailor-resume"}><Button><FileText className="h-4 w-4" /> Tailor resume</Button></Link>
@@ -61,11 +66,12 @@ export function JobDetailClient({ jobId }: { jobId: string }) {
         <Card>
           <CardHeader><CardTitle>Job description</CardTitle></CardHeader>
           <CardContent className="space-y-4">
+            {data ? <SourceAttribution job={data} /> : null}
             <p className="text-sm text-muted-foreground">{data?.description}</p>
             <div className="flex flex-wrap gap-2">
               {(data?.skillsRequired || []).map((skill: string) => <Badge key={skill}>{skill}</Badge>)}
             </div>
-            <p className="text-sm">Salary: ₹{data?.salaryMin?.toLocaleString()} - ₹{data?.salaryMax?.toLocaleString()}</p>
+            {data ? <p className="text-sm">Salary: {salary || "Not disclosed"}</p> : null}
           </CardContent>
         </Card>
 
@@ -73,11 +79,17 @@ export function JobDetailClient({ jobId }: { jobId: string }) {
           <CardHeader><CardTitle>AI adviser</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <div className="text-4xl font-black">{matchData?.matchScore || 88}%</div>
-              <Progress value={matchData?.matchScore || 88} />
-              <p className="mt-2 text-sm text-muted-foreground">
-                {matchData?.recommendationReason || "Strong role fit if your resume is tailored to the required keywords."}
-              </p>
+              {matchScore === null ? (
+                <p className="text-sm font-medium">Not matched yet</p>
+              ) : (
+                <>
+                  <div className="text-4xl font-black">{matchScore}%</div>
+                  <Progress value={matchScore} />
+                </>
+              )}
+              {matchData?.recommendationReason ? <p className="mt-2 text-sm text-muted-foreground">{matchData.recommendationReason}</p> : null}
+              {match.isPending ? <p className="mt-2 text-sm text-muted-foreground">Matching…</p> : null}
+              {match.isError ? <p className="mt-2 text-sm text-red-600">{(match.error as Error)?.message || "Matching failed. Please try again."}</p> : null}
             </div>
 
             {matchData ? (
@@ -98,12 +110,14 @@ export function JobDetailClient({ jobId }: { jobId: string }) {
               </p>
             )}
 
-            <div className="rounded-md border p-3">
-              <p className="font-semibold">Missing skills</p>
-              <p className="text-sm text-muted-foreground">{(matchData?.missingSkills || ["Docker", "AWS"]).join(", ")}</p>
-            </div>
+            {matchData ? (
+              <div className="rounded-md border p-3">
+                <p className="font-semibold">Missing skills</p>
+                <p className="text-sm text-muted-foreground">{matchData.missingSkills?.length ? matchData.missingSkills.join(", ") : "None reported"}</p>
+              </div>
+            ) : null}
             <div className="flex items-center gap-2 text-sm">
-              <ShieldAlert className="h-4 w-4 text-warning" /> Scam risk {data?.scamRiskScore || 12} • Trust {data?.trustScore || 82}
+              <ShieldAlert className="h-4 w-4 text-warning" /> Scam risk {data?.scamRiskScore ?? "—"} • Trust {data?.trustScore ?? "—"}
             </div>
           </CardContent>
         </Card>

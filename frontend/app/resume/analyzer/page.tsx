@@ -819,14 +819,14 @@ export default function ResumeAnalyzerPage() {
                 onClick={() => tailorToJdMutation.mutate()}
                 className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 font-bold text-sm"
               >
-                {tailorToJdMutation.isPending ? "Generating Job-Specific Resume..." : "🚀 Generate Job-Specific Resume (95%+ ATS Match)"}
+                {tailorToJdMutation.isPending ? "Generating Job-Specific Resume..." : "🚀 Generate Job-Specific Resume"}
               </Button>
 
               {tailorResult && (
                 <div className="mt-4 p-4 border rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-base text-emerald-800 dark:text-emerald-300">
-                      ATS Match Score: {tailorResult.matchAnalysis?.matchScore || 95}/100
+                      ATS Match Score: {tailorResult.matchAnalysis?.matchScore != null ? `${tailorResult.matchAnalysis.matchScore}/100` : "Not available"}
                     </span>
                     <Button
                       size="sm"
