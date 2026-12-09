@@ -39,6 +39,16 @@ describe("job detail shows only real data", () => {
     expect(screen.getByText(/Scam risk 0 • Source trust —/)).toBeInTheDocument();
   });
 
+  it("says there is not enough information when the posting cannot be scored", async () => {
+    vi.mocked(api.post).mockResolvedValue({ matchScore: null, missingSkills: [], matchedSkills: [], recommendationReason: "This posting does not list skills we can compare." });
+    renderDetail();
+    fireEvent.click(screen.getByRole("button", { name: /Match/ }));
+    await waitFor(() => expect(screen.getByText("Not enough information to score")).toBeInTheDocument());
+    expect(screen.queryByText("Not matched yet")).not.toBeInTheDocument();
+    expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
+    expect(screen.getByText(/does not list skills/)).toBeInTheDocument();
+  });
+
   it("keeps paragraph breaks in the job description", async () => {
     vi.mocked(api.get).mockResolvedValue({ title: "Developer", company: "Acme", description: "First part" + String.fromCharCode(10) + "Second part", skillsRequired: [] });
     renderDetail();

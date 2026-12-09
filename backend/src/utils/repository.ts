@@ -129,9 +129,11 @@ export async function createRecord(collection: CollectionName, data: Record<stri
   return clone(doc);
 }
 
-export async function findRecords(collection: CollectionName, filter: Record<string, any> = {}, options: { limit?: number; skip?: number; sort?: Record<string, 1 | -1> } = {}): Promise<any[]> {
+export async function findRecords(collection: CollectionName, filter: Record<string, any> = {}, options: { limit?: number; skip?: number; sort?: Record<string, 1 | -1>; select?: string } = {}): Promise<any[]> {
   if (isDbReady()) {
     let query = modelMap[collection].find(filter as QueryFilter<any>).lean();
+    // `select` ("a b c") loads only those fields; the in-memory store ignores it (it is small and already in RAM).
+    if (options.select) query = query.select(options.select);
     if (options.sort) query = query.sort(options.sort);
     if (options.skip) query = query.skip(options.skip);
     if (options.limit) query = query.limit(options.limit);

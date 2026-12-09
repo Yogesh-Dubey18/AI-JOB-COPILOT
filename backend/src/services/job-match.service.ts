@@ -155,7 +155,12 @@ export async function matchJob(userId: string, jobId: string, resumeId?: string)
   const salaryWeight = 0.1;
   const experienceWeight = 0.15;
 
-  const blendedMatchScore = Math.round(
+  // If neither our skill extraction nor the AI found any skills in the posting, the skill score is
+  // meaningless (0) and the blend below would be only location/salary/experience defaults (~21%).
+  // Report "not enough information" instead of a number that looks like a real match.
+  const postingHasKnownSkills = jobKeywords(job).length > 0 || Boolean(result.matchedSkills?.length) || Boolean(result.missingSkills?.length);
+
+  const blendedMatchScore: number | null = !postingHasKnownSkills ? null : Math.round(
     (Number(result.matchScore) || 0) * skillWeight +
     (semanticFit.available ? semanticFit.score * semanticWeight : 0) +
     locationFit.score * locationWeight +
@@ -169,7 +174,7 @@ export async function matchJob(userId: string, jobId: string, resumeId?: string)
 
   // Compute composite apply readiness score
   const hasApplyUrl = Boolean(job.applyUrl);
-  const applyReadinessScore = Math.min(100, Math.max(0, Math.round(
+  const applyReadinessScore = blendedMatchScore === null ? null : Math.min(100, Math.max(0, Math.round(
     (blendedMatchScore * 0.5) + (atsScore * 0.4) + (hasApplyUrl ? 10 : 0)
   )));
 
@@ -178,6 +183,10 @@ export async function matchJob(userId: string, jobId: string, resumeId?: string)
     jobId,
     resumeId: resume._id,
     ...result,
+    ...(blendedMatchScore === null ? {
+      recommendationReason: "This posting does not list skills we can compare, so a skill match score cannot be calculated. Read the description and judge the fit yourself.",
+      riskFlags: [...(result.riskFlags || []), "Not enough skill information in this posting to score the match."]
+    } : {}),
     matchScore: blendedMatchScore,
     aiSkillMatchScore: result.matchScore,
     locationFit,

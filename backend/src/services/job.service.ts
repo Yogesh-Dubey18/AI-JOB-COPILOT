@@ -136,7 +136,16 @@ export function findDuplicateJobGroups(jobs: any[]) {
  * are re-pointed to the kept job, the other listing's apply link is kept in alternateSources, and only then
  * is the duplicate removed. Also backfills canonicalKey on jobs created before it existed.
  */
-export async function cleanupDuplicates() {
+/** Above this many jobs the in-memory duplicate pass is skipped: it loads every job into the Node heap. */
+export const MAX_JOBS_FOR_IN_MEMORY_CLEANUP = 5000;
+
+export async function cleanupDuplicates(options: { maxJobs?: number } = {}) {
+  const maxJobs = options.maxJobs ?? MAX_JOBS_FOR_IN_MEMORY_CLEANUP;
+  const total = await countRecords("jobs");
+  if (total > maxJobs) {
+    console.warn(`Job dedupe skipped: ${total} jobs is above the ${maxJobs} limit for the in-memory pass (would risk running out of memory).`);
+    return { removed: 0, repointed: 0, backfilled: 0, skipped: true };
+  }
   const jobs = await findRecords("jobs", {}, { sort: { createdAt: -1 } });
   let backfilled = 0;
   for (const job of jobs) {
@@ -293,6 +302,19 @@ export async function getSyncStatus() {
   };
 }
 
+/** Escape user text for a MongoDB $regex (written without backslash literals on purpose). */
+function escapeRegex(text: string) {
+  const special = ".*+?^${}()|[]" + String.fromCharCode(92);
+  let out = "";
+  for (const ch of text) out += special.includes(ch) ? String.fromCharCode(92) + ch : ch;
+  return out;
+}
+
+/** Newest jobs ranked per request on a real database; older ones stay reachable through search filters. */
+const MAX_LIST_CANDIDATES = 3000;
+/** Only what filtering, scoring and sorting read; descriptions and other heavy text are fetched for the page only. */
+const JOB_LIST_FIELDS = "title company location skillsRequired remoteType jobType sourceType source experienceRequired trustScore scamRiskScore salaryMin salaryMax expiresAt importedAt createdAt postedAt normalizedTitle matchScore";
+
 export async function listJobs(query: any = {}) {
   await ensureSampleJobs();
   const page = Math.max(parseInt(query.page, 10) || 1, 1);
@@ -351,7 +373,25 @@ export async function listJobs(query: any = {}) {
     });
   }
 
-  let jobs = await findRecords("jobs", {}, { sort: { postedAt: -1 } });
+  // On a real database the jobs collection can be huge. Loading every job with its full text on each
+  // request ran the server out of memory, so there we (1) push the search/simple filters into MongoDB,
+  // (2) rank only the newest MAX_LIST_CANDIDATES jobs using lightweight fields, and (3) fetch full
+  // documents for just the requested page. The in-memory store (dev/tests) keeps the original path.
+  const dbMode = isDbReady();
+  const dbFilter: Record<string, any> = {};
+  if (dbMode) {
+    if (search) {
+      const rx = new RegExp(escapeRegex(String(search).trim()), "i");
+      dbFilter.$or = [{ title: rx }, { company: rx }, { location: rx }, { skillsRequired: rx }];
+    }
+    if (query.remoteType) dbFilter.remoteType = String(query.remoteType);
+    if (query.jobType) dbFilter.jobType = String(query.jobType);
+    if (query.sourceType) dbFilter.sourceType = String(query.sourceType);
+  }
+  let jobs = dbMode
+    ? await findRecords("jobs", dbFilter, { sort: { postedAt: -1 }, limit: MAX_LIST_CANDIDATES, select: JOB_LIST_FIELDS })
+    : await findRecords("jobs", {}, { sort: { postedAt: -1 } });
+  const candidateCapReached = dbMode && jobs.length >= MAX_LIST_CANDIDATES;
   
   // Exclude expired jobs (keep synced jobs even if expiresAt is in the past)
   const nowTime = Date.now();
@@ -513,7 +553,15 @@ export async function listJobs(query: any = {}) {
   });
 
   const start = (page - 1) * limit;
-  return { items: enrichedJobs.slice(start, start + limit), page, limit, total: enrichedJobs.length };
+  let items = enrichedJobs.slice(start, start + limit);
+  if (dbMode && items.length > 0) {
+    const full = await findRecords("jobs", { _id: { $in: items.map((item: any) => String(item._id)) } });
+    const fullById = new Map(full.map((doc: any) => [String(doc._id), doc]));
+    items = items.map((item: any) => ({ ...(fullById.get(String(item._id)) || {}), ...item }));
+  }
+  // When the candidate cap was hit, the real number of matches is larger than what we ranked.
+  const total = candidateCapReached ? Math.max(enrichedJobs.length, await countRecords("jobs", dbFilter)) : enrichedJobs.length;
+  return { items, page, limit, total };
 }
 
 export async function getJob(id: string) {
@@ -791,6 +839,19 @@ export function getJobSources() {
 export async function cleanupExpiredJobs() {
   const now = new Date();
   const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+
+  if (isDbReady() && mongoose.connection.db) {
+    // Done inside MongoDB so no job is loaded into the Node heap. Same rule as below: synced jobs
+    // that have not been seen in a sync for 14 days. Jobs with no date at all are never deleted.
+    const lastSeen = { $ifNull: ["$lastSeenInSyncAt", { $ifNull: ["$lastSeenAt", { $ifNull: ["$importedAt", "$createdAt"] }] }] };
+    const result = await mongoose.connection.db.collection("jobs").deleteMany({
+      $or: [{ source: "Adzuna Jobs" }, { sourceType: { $in: ["api-provider", "partner-feed"] } }],
+      $expr: { $and: [{ $ne: [lastSeen, null] }, { $lt: [lastSeen, fourteenDaysAgo] }] }
+    });
+    console.info(`Cleaned up ${result.deletedCount} expired or stale jobs.`);
+    return { deletedCount: result.deletedCount };
+  }
+
   const jobs = await findRecords("jobs", {});
   
   let deletedCount = 0;
@@ -841,22 +902,22 @@ export async function applyJob(userId: string, jobId: string) {
 export async function runJobExpirationBackfill() {
   if (isDbReady() && mongoose.connection.db) {
     try {
-      const col = mongoose.connection.db.collection("jobs");
-      const jobs = await col.find({ postedAt: { $exists: true } }).toArray();
-      let updatedCount = 0;
-      for (const job of jobs) {
-        const postedAt = new Date(job.postedAt);
-        const correctExpiresAt = new Date(postedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
-        if (!job.expiresAt || Math.abs(new Date(job.expiresAt).getTime() - correctExpiresAt.getTime()) > 60000) {
-          await col.updateOne({ _id: job._id }, { $set: { expiresAt: correctExpiresAt } });
-          updatedCount++;
-        }
-      }
-      console.info(`[Migration] Recalculated expiresAt relative to postedAt for ${updatedCount} jobs.`);
+      // One server-side update instead of loading every job and updating them one by one
+      // (which ran the server out of memory on a large jobs collection).
+      const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+      const correctExpiry = { $add: ["$postedAt", thirtyDaysMs] };
+      const currentExpiry = { $cond: [{ $eq: [{ $type: "$expiresAt" }, "date"] }, "$expiresAt", new Date(0)] };
+      const result = await mongoose.connection.db.collection("jobs").updateMany(
+        { postedAt: { $type: "date" }, $expr: { $gt: [{ $abs: { $subtract: [currentExpiry, correctExpiry] } }, 60000] } },
+        [{ $set: { expiresAt: correctExpiry } }]
+      );
+      console.info(`[Migration] Recalculated expiresAt relative to postedAt for ${result.modifiedCount} jobs.`);
+      return { updated: result.modifiedCount };
     } catch (e) {
       console.error("[Migration] Job expiration backfill failed:", e);
     }
   }
+  return { updated: 0 };
 }
 
 

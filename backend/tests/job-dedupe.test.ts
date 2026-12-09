@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { cleanupDuplicates, createManualJob, findDuplicateJobGroups } from "../src/services/job.service.js";
 import { canonicalJobKey, mergeJobRecords } from "../src/services/job-source.service.js";
 import { resetMemoryStore } from "../src/utils/memoryStore.js";
-import { createRecord, findRecordById, findRecords } from "../src/utils/repository.js";
+import { countRecords, createRecord, findRecordById, findRecords } from "../src/utils/repository.js";
 
 beforeEach(() => resetMemoryStore());
 
@@ -185,5 +185,20 @@ describe("cleanupDuplicates", () => {
     ]);
     expect(groups).toHaveLength(1);
     expect(groups[0].items.map((job: any) => job._id)).toEqual(["1", "2"]);
+  });
+});
+
+describe("duplicate cleanup memory guard", () => {
+  it("skips the in-memory pass instead of loading an oversized jobs collection", async () => {
+    const base = { company: "Zed", location: "Pune", description: "SQL", source: "Remotive", status: "active", canonicalKey: "zed|analyst|pune" };
+    await createRecord("jobs", { ...base, title: "Analyst", duplicateKey: "a1", applyUrl: "https://z.example/1" });
+    await createRecord("jobs", { ...base, title: "Analyst", duplicateKey: "a2", applyUrl: "https://z.example/2" });
+    const skipped = await cleanupDuplicates({ maxJobs: 1 });
+    expect((skipped as any).skipped).toBe(true);
+    expect(skipped.removed).toBe(0);
+    expect(await countRecords("jobs")).toBe(2);
+    const ran = await cleanupDuplicates({ maxJobs: 10 });
+    expect((ran as any).skipped).toBeUndefined();
+    expect(ran.removed).toBe(1);
   });
 });

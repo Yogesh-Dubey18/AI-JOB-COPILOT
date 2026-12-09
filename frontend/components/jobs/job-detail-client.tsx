@@ -104,7 +104,7 @@ export function JobDetailClient({ jobId }: { jobId: string }) {
           <CardContent className="space-y-4">
             <div>
               {matchScore === null ? (
-                <p className="text-sm font-medium">Not matched yet</p>
+                <p className="text-sm font-medium">{matchData ? "Not enough information to score" : "Not matched yet"}</p>
               ) : (
                 <>
                   <div className="text-4xl font-black">{matchScore}%</div>

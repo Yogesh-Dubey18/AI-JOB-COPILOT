@@ -59,3 +59,40 @@ describe("job-search health score", () => {
     expect(result.healthScore).toBe(Math.round((60 * 0.2 + 100 * 0.1) / 0.3));
   });
 });
+
+describe("job match with no skills in the posting", () => {
+  it("returns no score instead of a default-only number like 21%", async () => {
+    const { matchJob } = await import("../src/services/job-match.service.js");
+    const user = await createRecord("users", { fullName: "Match User", email: "match@example.test", passwordHash: "x" });
+    const resume = await createRecord("resumes", {
+      userId: String(user._id), fileName: "cv.txt", rawText: "React and TypeScript developer",
+      parsedData: { name: "Match User", skills: ["React", "TypeScript"] }
+    });
+    const job = await createRecord("jobs", {
+      title: "Office Helper", company: "Delta", location: "Pune", description: "Friendly person wanted for the front desk.",
+      skillsRequired: [], applyUrl: "https://delta.example/jobs", source: "Manual import", status: "active"
+    });
+    const result: any = await matchJob(String(user._id), String(job._id), String(resume._id));
+    expect(result.matchScore).toBeNull();
+    expect(result.applyReadinessScore).toBeNull();
+    expect(result.recommendationReason).toMatch(/cannot be calculated/);
+    // The location/salary/experience breakdowns are still real and still returned.
+    expect(result.locationFit.score).toBeTypeOf("number");
+  });
+
+  it("still scores a posting that lists skills", async () => {
+    const { matchJob } = await import("../src/services/job-match.service.js");
+    const user = await createRecord("users", { fullName: "Match User 2", email: "match2@example.test", passwordHash: "x" });
+    const resume = await createRecord("resumes", {
+      userId: String(user._id), fileName: "cv.txt", rawText: "React and TypeScript developer",
+      parsedData: { name: "Match User 2", skills: ["React", "TypeScript"] }
+    });
+    const job = await createRecord("jobs", {
+      title: "Frontend Dev", company: "Beta", location: "Remote", description: "We use React and TypeScript daily.",
+      skillsRequired: ["React", "TypeScript"], applyUrl: "https://beta.example/jobs", source: "Manual import", status: "active"
+    });
+    const result: any = await matchJob(String(user._id), String(job._id), String(resume._id));
+    expect(typeof result.matchScore).toBe("number");
+    expect(result.matchScore).toBeGreaterThan(40);
+  });
+});

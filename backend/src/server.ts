@@ -13,9 +13,10 @@ if (!envCheck.ok) {
 
 await connectDB();
 await ensureSampleJobs();
-await runJobExpirationBackfill();
 initJobSyncCron();
 
+// Listen first so the host sees an open port straight away; the migration runs in the background.
 app.listen(env.PORT, () => {
   console.log("AI Job Copilot API running on port " + env.PORT);
+  void runJobExpirationBackfill().catch((error) => console.error("[Migration] Job expiration backfill failed:", error));
 });
