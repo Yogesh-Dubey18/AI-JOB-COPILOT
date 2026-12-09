@@ -21,32 +21,30 @@ export interface KanbanBoardProps {
   applications?: any[];
 }
 
+// Cards show only what the application record actually holds: no invented score, role or company.
+function toCard(item: any) {
+  return {
+    ...item,
+    id: String(item.id || item._id || ""),
+    title: item.title || item.role || item.jobTitle || "Untitled role",
+    company: item.company || "Unknown company",
+    status: item.status && COLUMNS.includes(item.status) ? item.status : normalizeStatus(item.status),
+    matchScore: typeof item.matchScore === "number" ? item.matchScore : null,
+  };
+}
+
 export function KanbanBoard({ initialJobs, applications }: KanbanBoardProps) {
   const qc = useQueryClient();
   const rawList = initialJobs || applications || [];
 
   const [jobs, setJobs] = useState<any[]>(() => {
-    return rawList.map((item) => ({
-      ...item,
-      id: String(item.id || item._id || ""),
-      title: item.title || item.role || item.jobTitle || "Software Engineer",
-      company: item.company || "Company",
-      status: item.status && COLUMNS.includes(item.status) ? item.status : normalizeStatus(item.status),
-      matchScore: item.matchScore ?? 85,
-    }));
+    return rawList.map(toCard);
   });
 
   useEffect(() => {
     const list = initialJobs || applications || [];
     setJobs(
-      list.map((item) => ({
-        ...item,
-        id: String(item.id || item._id || ""),
-        title: item.title || item.role || item.jobTitle || "Software Engineer",
-        company: item.company || "Company",
-        status: item.status && COLUMNS.includes(item.status) ? item.status : normalizeStatus(item.status),
-        matchScore: item.matchScore ?? 85,
-      }))
+      list.map(toCard)
     );
   }, [initialJobs, applications]);
 
@@ -113,7 +111,11 @@ export function KanbanBoard({ initialJobs, applications }: KanbanBoardProps) {
                   </Link>
                   <p className="text-xs text-muted-foreground">{job.company}</p>
                   <div className="flex justify-between items-center text-xs pt-1 border-t border-border/50">
-                    <span className="text-[#EF6637] font-semibold">{job.matchScore}% Match</span>
+                    {typeof job.matchScore === "number" ? (
+                      <span className="text-[#EF6637] font-semibold">{job.matchScore}% Match</span>
+                    ) : (
+                      <span className="text-muted-foreground">Not rated</span>
+                    )}
                     <span className="text-[10px] text-muted-foreground uppercase">{col}</span>
                   </div>
                 </div>

@@ -76,14 +76,10 @@ export function calculateGradeAndBreakdown(atsScore: number, customBreakdown?: a
   else if (score >= 50) { letterGrade = "C"; gradeLabel = "Needs Work"; }
   else if (score >= 40) { letterGrade = "D"; gradeLabel = "Poor"; }
 
-  const scoreBreakdown = {
-    keywords: customBreakdown?.keywords ?? Math.min(100, Math.round(score * 1.02)),
-    formatting: customBreakdown?.formatting ?? Math.min(100, Math.round(score * 0.98)),
-    sections: customBreakdown?.sections ?? Math.min(100, Math.round(score * 1.05)),
-    actionVerbs: customBreakdown?.actionVerbs ?? Math.max(30, Math.round(score * 0.92)),
-    quantification: customBreakdown?.quantification ?? Math.max(25, Math.round(score * 0.88)),
-    contactInfo: customBreakdown?.contactInfo ?? 95
-  };
+  // Only ever report a breakdown that was actually measured (AI or the local section scores).
+  // It used to be derived from the total (score * 1.02 ...) with a constant contactInfo of 95, which looked real but was not.
+  const measured = customBreakdown && typeof customBreakdown === "object" && Object.keys(customBreakdown).length > 0;
+  const scoreBreakdown = measured ? (customBreakdown as Record<string, number>) : undefined;
 
   return { letterGrade, gradeLabel, scoreBreakdown };
 }
@@ -100,7 +96,7 @@ export async function analyzeResume(userId: string, resumeId: string, options: A
   const atsScore = Math.round((Number(analysis.atsScore || jdWeightedScore) * 0.35) + (jdWeightedScore * 0.65));
   const redactedFields = normalized.anonymizeForAnalysis ? (resumeForAi as any).parsedData?.redactedFields || [] : [];
   
-  const { letterGrade, gradeLabel, scoreBreakdown } = calculateGradeAndBreakdown(atsScore, analysis.scoreBreakdown);
+  const { letterGrade, gradeLabel, scoreBreakdown } = calculateGradeAndBreakdown(atsScore, analysis.scoreBreakdown ?? localScore.sectionScores);
 
   const analysisRecord = await createRecord("resumeAnalyses", {
     userId,
@@ -373,7 +369,8 @@ export async function generateWorldClassResume(userId: string, resumeId: string,
     resolvedName = emailLocal.trim();
   }
 
-  let beforeAtsScore = resume.atsScore || 70;
+  // Real baseline: the stored score, else a deterministic local score of the untouched resume. Never a constant.
+  let beforeAtsScore = Number(resume.atsScore) > 0 ? Number(resume.atsScore) : (await scoreResumeForRole(resume, targetRole)).atsScore;
   let jobContext = undefined;
   let computedTitle = targetRole ? `${targetRole} — World-Class Resume` : "World-Class Resume";
   const addedKeywords: string[] = [];
