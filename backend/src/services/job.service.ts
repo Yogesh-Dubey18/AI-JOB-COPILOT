@@ -131,21 +131,108 @@ export function findDuplicateJobGroups(jobs: any[]) {
   return Array.from(groups.entries()).filter(([, items]) => items.length > 1).map(([key, items]) => ({ key, items }));
 }
 
-/**
- * Merges duplicate vacancies instead of deleting them blindly: user records (applications, kits, matches...)
- * are re-pointed to the kept job, the other listing's apply link is kept in alternateSources, and only then
- * is the duplicate removed. Also backfills canonicalKey on jobs created before it existed.
- */
-/** Above this many jobs the in-memory duplicate pass is skipped: it loads every job into the Node heap. */
-export const MAX_JOBS_FOR_IN_MEMORY_CLEANUP = 5000;
+/** Duplicate groups merged per cleanup run on a real database (the rest wait for the next 6-hourly run). */
+const DEDUPE_GROUPS_PER_RUN = 1000;
+const DEDUPE_BATCH_SIZE = 500;
 
-export async function cleanupDuplicates(options: { maxJobs?: number } = {}) {
-  const maxJobs = options.maxJobs ?? MAX_JOBS_FOR_IN_MEMORY_CLEANUP;
-  const total = await countRecords("jobs");
-  if (total > maxJobs) {
-    console.warn(`Job dedupe skipped: ${total} jobs is above the ${maxJobs} limit for the in-memory pass (would risk running out of memory).`);
-    return { removed: 0, repointed: 0, backfilled: 0, skipped: true };
+/**
+ * Merges one group of duplicate vacancies instead of deleting blindly: user records (applications, kits,
+ * matches...) are re-pointed to the kept job, the other listing's apply link is kept in alternateSources,
+ * and only then is the duplicate removed.
+ */
+async function mergeDuplicateGroup(key: string, items: any[]) {
+  let removed = 0;
+  let repointed = 0;
+  const referenceCounts = new Map<string, number>();
+  for (const job of items) {
+    let total = 0;
+    for (const collection of JOB_REFERENCE_COLLECTIONS) total += (await findRecords(collection, { jobId: String(job._id) })).length;
+    referenceCounts.set(String(job._id), total);
   }
+  // Keep the job users already interact with, then the most complete one, then the newest.
+  const ordered = [...items].sort((a, b) =>
+    (referenceCounts.get(String(b._id)) || 0) - (referenceCounts.get(String(a._id)) || 0) ||
+    jobCompleteness(b) - jobCompleteness(a) ||
+    new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+  let primary = ordered[0];
+  for (const duplicate of ordered.slice(1)) {
+    primary = { ...primary, ...mergeJobRecords(primary, duplicate, { preferIncoming: false }), _id: primary._id, createdAt: primary.createdAt };
+    // Order matters: save the merged primary and move user records first, delete the duplicate last.
+    const { _id: primaryId, createdAt: _createdAt, __v: _version, ...fields } = primary as any;
+    await updateRecord("jobs", String(primaryId), { ...fields, canonicalKey: key });
+    for (const collection of JOB_REFERENCE_COLLECTIONS) {
+      const refs = await findRecords(collection, { jobId: String(duplicate._id) });
+      for (const ref of refs) {
+        await updateRecord(collection, String(ref._id), { jobId: primary._id });
+        repointed += 1;
+      }
+    }
+    await deleteRecord("jobs", String(duplicate._id));
+    removed += 1;
+  }
+  return { removed, repointed };
+}
+
+/** Backfills canonicalKey on jobs created before it existed, streaming in batches (never holds all jobs). */
+async function backfillCanonicalKeysInDb(): Promise<number> {
+  const col = mongoose.connection.db!.collection("jobs");
+  const cursor = col.find(
+    { $or: [{ canonicalKey: { $exists: false } }, { canonicalKey: null }, { canonicalKey: "" }] },
+    { projection: { title: 1, company: 1, location: 1 } }
+  );
+  let batch: any[] = [];
+  let backfilled = 0;
+  const flush = async () => {
+    if (batch.length === 0) return;
+    await col.bulkWrite(batch, { ordered: false });
+    backfilled += batch.length;
+    batch = [];
+  };
+  for await (const doc of cursor) {
+    const key = canonicalJobKey(doc.title, doc.company, doc.location);
+    if (!key) continue;
+    batch.push({ updateOne: { filter: { _id: doc._id }, update: { $set: { canonicalKey: key } } } });
+    if (batch.length >= DEDUPE_BATCH_SIZE) await flush();
+  }
+  await flush();
+  return backfilled;
+}
+
+/**
+ * Merges duplicate vacancies (see mergeDuplicateGroup) and backfills canonicalKey on older jobs.
+ * On a real database the duplicate keys are found with a MongoDB aggregation and each group is loaded
+ * on its own, so memory stays small however many jobs exist. The in-memory store (dev/tests) is small
+ * and uses the plain in-process pass.
+ */
+export async function cleanupDuplicates() {
+  if (isDbReady() && mongoose.connection.db) {
+    const col = mongoose.connection.db.collection("jobs");
+    await col.createIndex({ canonicalKey: 1 }); // same index the Job model declares; makes the per-group lookups cheap
+    const backfilled = await backfillCanonicalKeysInDb();
+    const groups = await col.aggregate(
+      [
+        { $match: { canonicalKey: { $type: "string", $ne: "" } } },
+        { $group: { _id: "$canonicalKey", count: { $sum: 1 } } },
+        { $match: { count: { $gt: 1 } } },
+        { $limit: DEDUPE_GROUPS_PER_RUN + 1 }
+      ],
+      { allowDiskUse: true }
+    ).toArray();
+    const more = groups.length > DEDUPE_GROUPS_PER_RUN;
+    let removed = 0;
+    let repointed = 0;
+    for (const group of groups.slice(0, DEDUPE_GROUPS_PER_RUN)) {
+      const result = await mergeDuplicateGroup(String(group._id), await findRecords("jobs", { canonicalKey: String(group._id) }));
+      removed += result.removed;
+      repointed += result.repointed;
+    }
+    if (removed > 0 || backfilled > 0 || more) {
+      console.info(`Job dedupe: merged ${removed} duplicate jobs, re-pointed ${repointed} user records, backfilled ${backfilled} keys${more ? ` (more duplicate groups remain; they are handled on the next run)` : ""}.`);
+    }
+    return more ? { removed, repointed, backfilled, more } : { removed, repointed, backfilled };
+  }
+
   const jobs = await findRecords("jobs", {}, { sort: { createdAt: -1 } });
   let backfilled = 0;
   for (const job of jobs) {
@@ -162,34 +249,9 @@ export async function cleanupDuplicates(options: { maxJobs?: number } = {}) {
   let removed = 0;
   let repointed = 0;
   for (const { key, items } of findDuplicateJobGroups(jobs)) {
-    const referenceCounts = new Map<string, number>();
-    for (const job of items) {
-      let total = 0;
-      for (const collection of JOB_REFERENCE_COLLECTIONS) total += (await findRecords(collection, { jobId: String(job._id) })).length;
-      referenceCounts.set(String(job._id), total);
-    }
-    // Keep the job users already interact with, then the most complete one, then the newest.
-    const ordered = [...items].sort((a, b) =>
-      (referenceCounts.get(String(b._id)) || 0) - (referenceCounts.get(String(a._id)) || 0) ||
-      jobCompleteness(b) - jobCompleteness(a) ||
-      new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-    );
-    let primary = ordered[0];
-    for (const duplicate of ordered.slice(1)) {
-      primary = { ...primary, ...mergeJobRecords(primary, duplicate, { preferIncoming: false }), _id: primary._id, createdAt: primary.createdAt };
-      // Order matters: save the merged primary and move user records first, delete the duplicate last.
-      const { _id: primaryId, createdAt: _createdAt, __v: _version, ...fields } = primary as any;
-      await updateRecord("jobs", String(primaryId), { ...fields, canonicalKey: key });
-      for (const collection of JOB_REFERENCE_COLLECTIONS) {
-        const refs = await findRecords(collection, { jobId: String(duplicate._id) });
-        for (const ref of refs) {
-          await updateRecord(collection, String(ref._id), { jobId: primary._id });
-          repointed += 1;
-        }
-      }
-      await deleteRecord("jobs", String(duplicate._id));
-      removed += 1;
-    }
+    const result = await mergeDuplicateGroup(key, items);
+    removed += result.removed;
+    repointed += result.repointed;
   }
 
   if (removed > 0 || backfilled > 0) {
