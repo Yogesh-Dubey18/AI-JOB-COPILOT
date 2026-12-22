@@ -3,6 +3,14 @@ import { ApiError } from "../utils/ApiError.js";
 import { createRecord, deleteRecord, findOneRecord, findRecordById, findRecords, updateRecord } from "../utils/repository.js";
 import { buildTimelineEvent, enrichApplicationForStage, summarizeApplications } from "./application-intelligence.service.js";
 import { createNotification } from "./notification.service.js";
+import { applicationStatuses } from "../models/Application.js";
+
+/** Rejects statuses the model does not know (e.g. a UI column name) instead of storing a value nothing understands. */
+function assertValidStatus(status: unknown) {
+  if (typeof status !== "string" || !(applicationStatuses as readonly string[]).includes(status)) {
+    throw new ApiError(400, `Invalid application status. Use one of: ${applicationStatuses.join(", ")}.`);
+  }
+}
 
 async function enrichWithContact(userId: string, app: any) {
   if (!app) return app;
@@ -32,6 +40,7 @@ async function enrichListWithContacts(userId: string, apps: any[]) {
 
 export async function createApplication(userId: string, input: any) {
   const status = input.status || "Saved";
+  assertValidStatus(status);
   if (input.jobId) {
     const existing = await findOneRecord("applications", { userId, jobId: input.jobId });
     if (existing) {
@@ -91,12 +100,14 @@ export async function getApplication(userId: string, id: string) {
 }
 
 export async function updateApplication(userId: string, id: string, input: any) {
+  if (input?.status !== undefined) assertValidStatus(input.status);
   const app = await getApplication(userId, id);
   const updated = await updateRecord("applications", id, enrichApplicationForStage(sanitizeUpdate(input), app));
   return enrichWithContact(userId, updated);
 }
 
 export async function updateApplicationStatus(userId: string, id: string, status: string) {
+  assertValidStatus(status);
   const app = await getApplication(userId, id);
   const updates: any = { status };
   if (status === "Applied") updates.appliedDate = new Date();

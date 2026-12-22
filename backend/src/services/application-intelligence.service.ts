@@ -43,7 +43,9 @@ export function buildTimelineEvent(type: string, title: string, message: string,
 export function enrichApplicationForStage(input: any, previous: any = {}) {
   const status = input.status || previous.status || "Saved";
   const round = deriveRound(status);
-  const nextFollowUpDate = input.nextFollowUpDate || (status !== previous.status ? defaultFollowUpDate(status) : previous.nextFollowUpDate) || defaultFollowUpDate(status);
+  // A follow-up date that is still ahead survives a stage change; only a missing or past one gets the stage default.
+  const upcomingFollowUp = previous.nextFollowUpDate && new Date(previous.nextFollowUpDate).getTime() > Date.now() ? previous.nextFollowUpDate : undefined;
+  const nextFollowUpDate = input.nextFollowUpDate || (status !== previous.status ? upcomingFollowUp || defaultFollowUpDate(status) : previous.nextFollowUpDate) || defaultFollowUpDate(status);
   const timeline = [...(input.timeline || previous.timeline || [])];
   if (!previous._id) timeline.push(buildTimelineEvent("created", "Application created", `Started tracking ${input.role || previous.role || "role"} at ${input.company || previous.company || "company"}.`, { status }));
   if (previous._id && status !== previous.status) timeline.push(buildTimelineEvent("status_changed", "Status updated", `Moved from ${previous.status} to ${status}.`, { from: previous.status, to: status }));

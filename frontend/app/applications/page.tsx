@@ -10,12 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { followUpIsoFromInput } from "@/lib/application-stages";
 
 export default function ApplicationsPage() {
   const qc = useQueryClient();
   const apps = useQuery({ queryKey: ["applications"], queryFn: () => api.get<any[]>("/applications"), retry: false });
   const insights = useQuery({ queryKey: ["application-insights"], queryFn: () => api.get<any>("/applications/insights"), retry: false });
-  const create = useMutation({ mutationFn: (data: FormData) => api.post("/applications", { company: data.get("company"), role: data.get("role"), jobTitle: data.get("jobTitle"), status: "Applied", applicationSource: data.get("source"), recruiterName: data.get("recruiterName"), followUpDate: data.get("followUpDate") || undefined }), onSuccess: () => qc.invalidateQueries({ queryKey: ["applications"] }) });
+  const create = useMutation({ mutationFn: (data: FormData) => api.post("/applications", { company: data.get("company"), role: data.get("role"), jobTitle: data.get("jobTitle"), status: data.get("status") || "Applied", applicationSource: data.get("source"), recruiterName: data.get("recruiterName"), nextFollowUpDate: data.get("followUpDate") ? followUpIsoFromInput(String(data.get("followUpDate"))) : undefined }), onSuccess: () => qc.invalidateQueries({ queryKey: ["applications"] }) });
   const summary = insights.data || {};
   return (
     <AppShell>
@@ -51,6 +52,12 @@ export default function ApplicationsPage() {
             <Input aria-label="Role / dept" name="role" placeholder="Role / dept" required />
             <Input aria-label="Application source" name="source" placeholder="Source (LinkedIn, referral...)" />
             <Input aria-label="Recruiter name" name="recruiterName" placeholder="Recruiter name (optional)" />
+            <select aria-label="Status" name="status" defaultValue="Applied" className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="Saved">Saved (not applied yet)</option>
+              <option value="Applied">Applied</option>
+              <option value="Interview Scheduled">Interview scheduled</option>
+              <option value="Offer">Offer</option>
+            </select>
             <Input aria-label="Follow-up date" name="followUpDate" type="date" placeholder="Follow-up date" />
             <Button type="submit" disabled={create.isPending} aria-busy={create.isPending} className="md:col-span-1"><Plus className="h-4 w-4" /> {create.isPending ? "Adding..." : "Add"}</Button>
           </form>
