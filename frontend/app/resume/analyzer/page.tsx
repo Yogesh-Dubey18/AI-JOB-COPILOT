@@ -32,6 +32,13 @@ const categoryLabels: Record<string, { label: string; description: string }> = {
   applicationReadiness: { label: "Application Readiness", description: "Name, links, certifications, role alignment, and work presence." }
 };
 
+const TABS = [
+  { id: "score", label: "Score" },
+  { id: "fix", label: "Fix bullets" },
+  { id: "keywords", label: "Keywords" },
+  { id: "tailor", label: "Tailor to a job" }
+] as const;
+
 function ScoreGauge({ score, label }: { score: number; label: string }) {
   const color = score >= 80 ? "text-emerald-600" : score >= 60 ? "text-amber-600" : "text-rose-600";
   return (
@@ -44,6 +51,7 @@ function ScoreGauge({ score, label }: { score: number; label: string }) {
 
 export default function ResumeAnalyzerPage() {
   const queryClient = useQueryClient();
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("score");
   const [resumeId, setResumeId] = useState("");
   const [targetRole, setTargetRole] = useState("Full Stack Developer");
   const [jobDescription, setJobDescription] = useState("");
@@ -133,7 +141,8 @@ export default function ResumeAnalyzerPage() {
   const categoryScores: Record<string, { score: number; max: number; why: string }> = result?.categoryScores || {};
 
   const worldClass = useMutation({
-    mutationFn: () => api.post<any>("/resumes/generate-world-class", { resumeId, targetRole })
+    mutationFn: () => api.post<any>("/resumes/generate-world-class", { resumeId, targetRole }),
+    onSuccess: () => setTab("tailor")
   });
   const worldClassResume = worldClass.data?.generatedResume;
 
@@ -288,6 +297,24 @@ export default function ResumeAnalyzerPage() {
             </div>
           </div>
 
+          <div role="tablist" aria-label="Analysis results" className="flex flex-wrap gap-1 rounded-xl border bg-card p-1.5">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                id={`tab-${item.id}`}
+                aria-controls={`panel-${item.id}`}
+                aria-selected={tab === item.id}
+                onClick={() => setTab(item.id)}
+                className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${tab === item.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div role="tabpanel" id="panel-score" aria-labelledby="tab-score" hidden={tab !== "score"} className="space-y-4">
           {/* Score Card */}
           <Card>
             <CardContent className="pt-6 space-y-4">
@@ -431,6 +458,17 @@ export default function ResumeAnalyzerPage() {
             </CardContent>
           </Card>
 
+          {/* Parser warnings */}
+          {(result?.parserWarnings || []).length > 0 && (
+            <div className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <p>{result.parserWarnings.join(" ")}</p>
+            </div>
+          )}
+          </div>
+
+          <div role="tabpanel" id="panel-fix" aria-labelledby="tab-fix" hidden={tab !== "fix"} className="space-y-4">
+            {!result ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Press Analyze resume to check your bullets.</p> : null}
           {result?.bulletReview ? (
             <BulletReview
               resumeId={resumeId}
@@ -439,6 +477,255 @@ export default function ResumeAnalyzerPage() {
               onSaved={refreshAfterEdit}
             />
           ) : null}
+
+          {/* Gap Improvement Action Center */}
+
+          {/* One-Click Actionable Improvement Suggestions Panel */}
+          {result && (
+            <Card className="border-blue-200 dark:border-blue-900/50">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-base font-bold flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  One-Click Improvement Suggestions
+                </CardTitle>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={getImprovements.isPending || !resumeId}
+                  onClick={() => getImprovements.mutate()}
+                >
+                  {getImprovements.isPending ? "Analyzing..." : "Get Detailed Improvements"}
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {applySingleImp.isError ? <p role="alert" className="text-sm text-danger">{applySingleImp.error instanceof Error ? applySingleImp.error.message : "Could not apply this change."}</p> : null}
+                {getImprovements.isError ? <p role="alert" className="text-sm text-danger">Could not get improvements. Try again.</p> : null}
+                {improvementsData ? (
+                  <div>
+                    <div className="flex items-center justify-between mb-3 border-b pb-2">
+                      <span className="text-xs font-semibold text-muted-foreground">Category Improvements</span>
+                    </div>
+                    {improvementsData.improvements?.map((imp: any) => (
+                      <div key={imp.id} className="border rounded p-3 mb-2 bg-card">
+                        <div className="flex justify-between items-center mb-1">
+                          <span className="font-bold text-sm">{imp.section}</span>
+                          <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded ${
+                            imp.impact === 'high' ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300' :
+                            imp.impact === 'medium' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' :
+                            'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                          }`}>{imp.impact?.toUpperCase()} IMPACT</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mb-2">{imp.issue}</p>
+                        <div className="bg-muted/60 p-2.5 rounded text-xs space-y-1">
+                          {imp.current && <p className="text-rose-500 font-medium">Before: {imp.current}</p>}
+                          {imp.improved && <p className="text-emerald-600 dark:text-emerald-400 font-medium">After: {imp.improved}</p>}
+                        </div>
+                        {imp.improved ? (
+                          <Button
+                            size="sm"
+                            disabled={applySingleImp.isPending || appliedIds.includes(imp.id)}
+                            onClick={() => applySingleImp.mutate({ improvementId: imp.id, section: imp.section, newContent: imp.improved, currentContent: imp.current })}
+                            className="mt-2 h-8 text-xs"
+                          >
+                            {appliedIds.includes(imp.id) ? "Saved to resume" : "Apply and save"}
+                          </Button>
+                        ) : (
+                          <p className="mt-2 text-xs text-muted-foreground">Only you know the facts here. Edit it in the bullet check or the Resume Builder.</p>
+                        )}
+                      </div>
+                    ))}
+                    {improvementsData.quickWins?.length > 0 && (
+                      <div className="mt-3 pt-2 border-t">
+                        <p className="text-xs font-bold text-muted-foreground mb-1">Quick Wins</p>
+                        <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-0.5">
+                          {improvementsData.quickWins.map((win: string, idx: number) => (
+                            <li key={idx}>{win}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Click &quot;Get Detailed Improvements&quot; to fetch section-by-section actionable fixes with 1-click apply buttons.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          </div>
+
+          <div role="tabpanel" id="panel-keywords" aria-labelledby="tab-keywords" hidden={tab !== "keywords"} className="space-y-4">
+            {!result ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Press Analyze resume to see matched and missing keywords.</p> : null}
+          {/* Keyword Coverage */}
+          {keywordCoverage && (
+            <Card>
+              <CardHeader><CardTitle className="text-base">Role keyword coverage</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>
+                    <strong>{keywordCoverage.coveragePercent}%</strong> matched for <strong>{keywordCoverage.targetRole}</strong>
+                    {" "}({keywordCoverage.detectedKeywords?.length}/{keywordCoverage.detectedKeywords?.length + (keywordCoverage.missingKeywords?.length || 0)} keywords)
+                  </span>
+                </div>
+                {(keywordCoverage.detectedKeywords || []).length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground mb-1">Detected keywords</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(keywordCoverage.detectedKeywords || []).map((keyword: string) => (
+                        <span key={keyword} className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs dark:bg-emerald-950/30 dark:text-emerald-200">{keyword}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {(keywordCoverage.missingKeywords || []).length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground mb-1">Missing keywords</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(keywordCoverage.missingKeywords || []).map((keyword: string) => (
+                        <span key={keyword} className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs dark:bg-amber-950/30 dark:text-amber-200">{keyword}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Job Description Coverage */}
+          {jobCoverage && (
+            <Card>
+              <CardHeader><CardTitle className="text-base">Job description coverage</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <Info className="h-4 w-4 text-primary shrink-0" />
+                  <span>
+                    <strong>{jobCoverage.coveragePercent}%</strong> matched across <strong>{jobCoverage.keywordCount}</strong> detected job keywords
+                  </span>
+                </div>
+                {(jobCoverage.missingKeywords || []).length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground mb-1">Missing job-description keywords (add truthfully where applicable)</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(jobCoverage.missingKeywords || []).slice(0, 12).map((keyword: string) => (
+                        <span key={keyword} className="rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs dark:bg-rose-950/30 dark:text-rose-200">{keyword}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Strengths and Weaknesses */}
+          {result && (
+            <div className="grid gap-3 md:grid-cols-2">
+              <Card>
+                <CardHeader><CardTitle className="text-base flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Strengths</CardTitle></CardHeader>
+                <CardContent>
+                  <ul className="space-y-1">
+                    {(result.strengths || []).map((item: string) => (
+                      <li key={item} className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0 text-emerald-500" />
+                        {item}
+                      </li>
+                    ))}
+                    {(result.strengths || []).length === 0 && <li className="text-sm text-muted-foreground">Run analysis to see strengths.</li>}
+                  </ul>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader><CardTitle className="text-base flex items-center gap-2"><XCircle className="h-4 w-4 text-rose-600" /> Weaknesses</CardTitle></CardHeader>
+                <CardContent>
+                  <ul className="space-y-1">
+                    {(result.weaknesses || []).map((item: string) => (
+                      <li key={item} className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <XCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-rose-500" />
+                        {item}
+                      </li>
+                    ))}
+                    {(result.weaknesses || []).length === 0 && <li className="text-sm text-muted-foreground">No weaknesses detected.</li>}
+                  </ul>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          </div>
+
+          <div role="tabpanel" id="panel-tailor" aria-labelledby="tab-tailor" hidden={tab !== "tailor"} className="space-y-4">
+          {/* Job Description Based Tailored Resume Section */}
+          <Card >
+            <CardHeader>
+              <CardTitle className="text-lg font-bold flex items-center gap-2">
+                🎯 Tailor Resume to Job Description
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Input
+                placeholder="Job Title (e.g. Senior React Developer)"
+                value={jdRole}
+                onChange={(e) => setJdRole(e.target.value)}
+              />
+              <Input
+                placeholder="Company Name"
+                value={jdCompany}
+                onChange={(e) => setJdCompany(e.target.value)}
+              />
+              <textarea
+                placeholder="Paste the complete Job Description here..."
+                rows={6}
+                value={jdText}
+                onChange={(e) => setJdText(e.target.value)}
+                className="w-full border rounded-md p-2.5 text-sm bg-background"
+              />
+              <Button
+                disabled={tailorToJdMutation.isPending || !resumeId || !jdText}
+                onClick={() => tailorToJdMutation.mutate()}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 font-bold text-sm"
+              >
+                {tailorToJdMutation.isPending ? "Generating Job-Specific Resume..." : "🚀 Generate Job-Specific Resume"}
+              </Button>
+
+              {tailorResult && (
+                <div className="mt-4 p-4 border rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-base text-emerald-800 dark:text-emerald-300">
+                      ATS Match Score: {tailorResult.matchAnalysis?.matchScore != null ? `${tailorResult.matchAnalysis.matchScore}/100` : "Not available"}
+                    </span>
+                    <Button
+                      size="sm"
+                      onClick={() => downloadDirectPdf(tailorResult.resumeVersionId)}
+                    >
+                      Download Tailored PDF
+                    </Button>
+                  </div>
+                  {tailorResult.matchAnalysis?.matchedKeywords?.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mb-1">Matched Keywords</p>
+                      <div className="flex flex-wrap gap-1">
+                        {tailorResult.matchAnalysis.matchedKeywords.map((kw: string) => (
+                          <span key={kw} className="bg-emerald-200 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 text-xs px-2 py-0.5 rounded">{kw}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {tailorResult.matchAnalysis?.missingKeywords?.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1">Missing Keywords</p>
+                      <div className="flex flex-wrap gap-1">
+                        {tailorResult.matchAnalysis.missingKeywords.map((kw: string) => (
+                          <span key={kw} className="bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-xs px-2 py-0.5 rounded">{kw}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           {/* World-class resume generator */}
           {worldClassResume && (
@@ -586,257 +873,8 @@ export default function ResumeAnalyzerPage() {
             </Card>
           )}
 
-          {/* Keyword Coverage */}
-          {keywordCoverage && (
-            <Card>
-              <CardHeader><CardTitle className="text-base">Role keyword coverage</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center gap-2 text-sm">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>
-                    <strong>{keywordCoverage.coveragePercent}%</strong> matched for <strong>{keywordCoverage.targetRole}</strong>
-                    {" "}({keywordCoverage.detectedKeywords?.length}/{keywordCoverage.detectedKeywords?.length + (keywordCoverage.missingKeywords?.length || 0)} keywords)
-                  </span>
-                </div>
-                {(keywordCoverage.detectedKeywords || []).length > 0 && (
-                  <div>
-                    <p className="text-xs font-semibold text-muted-foreground mb-1">Detected keywords</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(keywordCoverage.detectedKeywords || []).map((keyword: string) => (
-                        <span key={keyword} className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs dark:bg-emerald-950/30 dark:text-emerald-200">{keyword}</span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {(keywordCoverage.missingKeywords || []).length > 0 && (
-                  <div>
-                    <p className="text-xs font-semibold text-muted-foreground mb-1">Missing keywords</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(keywordCoverage.missingKeywords || []).map((keyword: string) => (
-                        <span key={keyword} className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs dark:bg-amber-950/30 dark:text-amber-200">{keyword}</span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
+          </div>
 
-          {/* Job Description Coverage */}
-          {jobCoverage && (
-            <Card>
-              <CardHeader><CardTitle className="text-base">Job description coverage</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center gap-2 text-sm">
-                  <Info className="h-4 w-4 text-primary shrink-0" />
-                  <span>
-                    <strong>{jobCoverage.coveragePercent}%</strong> matched across <strong>{jobCoverage.keywordCount}</strong> detected job keywords
-                  </span>
-                </div>
-                {(jobCoverage.missingKeywords || []).length > 0 && (
-                  <div>
-                    <p className="text-xs font-semibold text-muted-foreground mb-1">Missing job-description keywords (add truthfully where applicable)</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(jobCoverage.missingKeywords || []).slice(0, 12).map((keyword: string) => (
-                        <span key={keyword} className="rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs dark:bg-rose-950/30 dark:text-rose-200">{keyword}</span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Strengths and Weaknesses */}
-          {result && (
-            <div className="grid gap-3 md:grid-cols-2">
-              <Card>
-                <CardHeader><CardTitle className="text-base flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Strengths</CardTitle></CardHeader>
-                <CardContent>
-                  <ul className="space-y-1">
-                    {(result.strengths || []).map((item: string) => (
-                      <li key={item} className="flex items-start gap-2 text-sm text-muted-foreground">
-                        <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0 text-emerald-500" />
-                        {item}
-                      </li>
-                    ))}
-                    {(result.strengths || []).length === 0 && <li className="text-sm text-muted-foreground">Run analysis to see strengths.</li>}
-                  </ul>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader><CardTitle className="text-base flex items-center gap-2"><XCircle className="h-4 w-4 text-rose-600" /> Weaknesses</CardTitle></CardHeader>
-                <CardContent>
-                  <ul className="space-y-1">
-                    {(result.weaknesses || []).map((item: string) => (
-                      <li key={item} className="flex items-start gap-2 text-sm text-muted-foreground">
-                        <XCircle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-rose-500" />
-                        {item}
-                      </li>
-                    ))}
-                    {(result.weaknesses || []).length === 0 && <li className="text-sm text-muted-foreground">No weaknesses detected.</li>}
-                  </ul>
-                </CardContent>
-              </Card>
-            </div>
-          )}
-
-          {/* Gap Improvement Action Center */}
-
-          {/* One-Click Actionable Improvement Suggestions Panel */}
-          {result && (
-            <Card className="border-blue-200 dark:border-blue-900/50">
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  One-Click Improvement Suggestions
-                </CardTitle>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={getImprovements.isPending || !resumeId}
-                  onClick={() => getImprovements.mutate()}
-                >
-                  {getImprovements.isPending ? "Analyzing..." : "Get Detailed Improvements"}
-                </Button>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {applySingleImp.isError ? <p role="alert" className="text-sm text-danger">{applySingleImp.error instanceof Error ? applySingleImp.error.message : "Could not apply this change."}</p> : null}
-                {getImprovements.isError ? <p role="alert" className="text-sm text-danger">Could not get improvements. Try again.</p> : null}
-                {improvementsData ? (
-                  <div>
-                    <div className="flex items-center justify-between mb-3 border-b pb-2">
-                      <span className="text-xs font-semibold text-muted-foreground">Category Improvements</span>
-                    </div>
-                    {improvementsData.improvements?.map((imp: any) => (
-                      <div key={imp.id} className="border rounded p-3 mb-2 bg-card">
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="font-bold text-sm">{imp.section}</span>
-                          <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded ${
-                            imp.impact === 'high' ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300' :
-                            imp.impact === 'medium' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' :
-                            'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                          }`}>{imp.impact?.toUpperCase()} IMPACT</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mb-2">{imp.issue}</p>
-                        <div className="bg-muted/60 p-2.5 rounded text-xs space-y-1">
-                          {imp.current && <p className="text-rose-500 font-medium">Before: {imp.current}</p>}
-                          {imp.improved && <p className="text-emerald-600 dark:text-emerald-400 font-medium">After: {imp.improved}</p>}
-                        </div>
-                        {imp.improved ? (
-                          <Button
-                            size="sm"
-                            disabled={applySingleImp.isPending || appliedIds.includes(imp.id)}
-                            onClick={() => applySingleImp.mutate({ improvementId: imp.id, section: imp.section, newContent: imp.improved, currentContent: imp.current })}
-                            className="mt-2 h-8 text-xs"
-                          >
-                            {appliedIds.includes(imp.id) ? "Saved to resume" : "Apply and save"}
-                          </Button>
-                        ) : (
-                          <p className="mt-2 text-xs text-muted-foreground">Only you know the facts here. Edit it in the bullet check or the Resume Builder.</p>
-                        )}
-                      </div>
-                    ))}
-                    {improvementsData.quickWins?.length > 0 && (
-                      <div className="mt-3 pt-2 border-t">
-                        <p className="text-xs font-bold text-muted-foreground mb-1">Quick Wins</p>
-                        <ul className="list-disc pl-5 text-xs text-muted-foreground space-y-0.5">
-                          {improvementsData.quickWins.map((win: string, idx: number) => (
-                            <li key={idx}>{win}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    Click &quot;Get Detailed Improvements&quot; to fetch section-by-section actionable fixes with 1-click apply buttons.
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Job Description Based Tailored Resume Section */}
-          <Card className="mt-6 border-t border-emerald-300 dark:border-emerald-800 pt-2">
-            <CardHeader>
-              <CardTitle className="text-lg font-bold flex items-center gap-2">
-                🎯 Tailor Resume to Job Description
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Input
-                placeholder="Job Title (e.g. Senior React Developer)"
-                value={jdRole}
-                onChange={(e) => setJdRole(e.target.value)}
-              />
-              <Input
-                placeholder="Company Name"
-                value={jdCompany}
-                onChange={(e) => setJdCompany(e.target.value)}
-              />
-              <textarea
-                placeholder="Paste the complete Job Description here..."
-                rows={6}
-                value={jdText}
-                onChange={(e) => setJdText(e.target.value)}
-                className="w-full border rounded-md p-2.5 text-sm bg-background"
-              />
-              <Button
-                disabled={tailorToJdMutation.isPending || !resumeId || !jdText}
-                onClick={() => tailorToJdMutation.mutate()}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 font-bold text-sm"
-              >
-                {tailorToJdMutation.isPending ? "Generating Job-Specific Resume..." : "🚀 Generate Job-Specific Resume"}
-              </Button>
-
-              {tailorResult && (
-                <div className="mt-4 p-4 border rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-base text-emerald-800 dark:text-emerald-300">
-                      ATS Match Score: {tailorResult.matchAnalysis?.matchScore != null ? `${tailorResult.matchAnalysis.matchScore}/100` : "Not available"}
-                    </span>
-                    <Button
-                      size="sm"
-                      onClick={() => downloadDirectPdf(tailorResult.resumeVersionId)}
-                    >
-                      Download Tailored PDF
-                    </Button>
-                  </div>
-                  {tailorResult.matchAnalysis?.matchedKeywords?.length > 0 && (
-                    <div>
-                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mb-1">Matched Keywords</p>
-                      <div className="flex flex-wrap gap-1">
-                        {tailorResult.matchAnalysis.matchedKeywords.map((kw: string) => (
-                          <span key={kw} className="bg-emerald-200 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 text-xs px-2 py-0.5 rounded">{kw}</span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {tailorResult.matchAnalysis?.missingKeywords?.length > 0 && (
-                    <div>
-                      <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1">Missing Keywords</p>
-                      <div className="flex flex-wrap gap-1">
-                        {tailorResult.matchAnalysis.missingKeywords.map((kw: string) => (
-                          <span key={kw} className="bg-amber-200 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 text-xs px-2 py-0.5 rounded">{kw}</span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Draft Preview */}
-
-          {/* Parser warnings */}
-          {(result?.parserWarnings || []).length > 0 && (
-            <div className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <p>{result.parserWarnings.join(" ")}</p>
-            </div>
-          )}
         </div>
       </div>
 
