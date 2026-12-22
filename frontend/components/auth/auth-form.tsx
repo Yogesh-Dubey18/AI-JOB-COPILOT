@@ -188,18 +188,18 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   return (
     <main className="min-h-screen w-full flex bg-background">
       {/* LEFT PANEL: 40% width, desktop only */}
-      <div className="hidden md:flex md:w-[40%] bg-gradient-to-br from-[#0f766e] via-[#115e59] to-[#1e1b4b] text-white p-12 flex-col justify-between relative overflow-hidden animate-gradient-shift">
+      <div className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-[40%] bg-[#08110e] text-white p-12 flex-col justify-between relative overflow-hidden">
         {/* Animated aura background */}
         <div className="absolute inset-0 z-0 opacity-20 pointer-events-none">
-          <div className="absolute top-[10%] left-[20%] w-72 h-72 rounded-full bg-teal-400 blur-3xl animate-drift-slow" />
-          <div className="absolute bottom-[20%] right-[10%] w-96 h-96 rounded-full bg-indigo-500 blur-3xl animate-drift-slow" style={{ animationDelay: "-5s" }} />
+          <div className="absolute top-[10%] left-[20%] w-72 h-72 rounded-full bg-emerald-400 blur-3xl animate-drift-slow" />
+          <div className="absolute bottom-[20%] right-[10%] w-96 h-96 rounded-full bg-teal-500 blur-3xl animate-drift-slow" style={{ animationDelay: "-5s" }} />
         </div>
 
         <div className="relative z-10 space-y-8">
           {/* Product logo */}
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 backdrop-blur-md border border-white/20">
-              <Shield className="h-5 w-5 text-teal-300" />
+              <Shield className="h-5 w-5 text-emerald-300" />
             </div>
             <span className="text-xl font-bold tracking-tight">AI Job Copilot</span>
           </div>
@@ -209,7 +209,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             <h1 className="text-3xl font-extrabold tracking-tight leading-tight">
               Your AI-powered career operating system
             </h1>
-            <p className="text-teal-100/80 text-sm max-w-sm font-light leading-relaxed">
+            <p className="text-white/70 text-sm max-w-sm font-light leading-relaxed">
               Automate resume tailoring, live job matching, and mock interviews to land your next role faster.
             </p>
           </div>
@@ -218,11 +218,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           <div className="space-y-6 pt-6">
             <div className="flex items-start gap-3.5">
               <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/15">
-                <Check className="h-3.5 w-3.5 text-teal-300" />
+                <Check className="h-3.5 w-3.5 text-emerald-300" />
               </div>
               <div>
                 <h3 className="font-semibold text-sm text-white">ATS-optimized resume tailoring</h3>
-                <p className="text-xs text-teal-200/70 mt-0.5 font-light leading-relaxed">
+                <p className="text-xs text-white/55 mt-0.5 font-light leading-relaxed">
                   Pass screening algorithms naturally without inventing metrics or experience.
                 </p>
               </div>
@@ -230,11 +230,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
             <div className="flex items-start gap-3.5">
               <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/15">
-                <Check className="h-3.5 w-3.5 text-teal-300" />
+                <Check className="h-3.5 w-3.5 text-emerald-300" />
               </div>
               <div>
                 <h3 className="font-semibold text-sm text-white">Real-time job matching</h3>
-                <p className="text-xs text-teal-200/70 mt-0.5 font-light leading-relaxed">
+                <p className="text-xs text-white/55 mt-0.5 font-light leading-relaxed">
                   Score job postings against the skills actually on your resume.
                 </p>
               </div>
@@ -242,11 +242,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
             <div className="flex items-start gap-3.5">
               <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/10 backdrop-blur-md border border-white/15">
-                <Check className="h-3.5 w-3.5 text-teal-300" />
+                <Check className="h-3.5 w-3.5 text-emerald-300" />
               </div>
               <div>
                 <h3 className="font-semibold text-sm text-white">AI interview prep</h3>
-                <p className="text-xs text-teal-200/70 mt-0.5 font-light leading-relaxed">
+                <p className="text-xs text-white/55 mt-0.5 font-light leading-relaxed">
                   Practice custom mock interviews with instant scoring and talking points.
                 </p>
               </div>
@@ -257,16 +257,16 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         {/* Bottom indicator */}
         <div className="relative z-10 border-t border-white/10 pt-6 flex flex-col gap-2">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-teal-300 bg-teal-500/10 px-2.5 py-1 rounded-full backdrop-blur-md border border-teal-500/20">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-teal-500/10 px-2.5 py-1 rounded-full backdrop-blur-md border border-teal-500/20">
               Private Beta
             </span>
           </div>
-          <p className="text-xs text-teal-200/70 font-light">Early access - your feedback shapes the product.</p>
+          <p className="text-xs text-white/55 font-light">Early access - your feedback shapes the product.</p>
         </div>
       </div>
 
       {/* RIGHT PANEL: 60% width (desktop) / full width (mobile) */}
-      <div className="w-full md:w-[60%] flex flex-col justify-center items-center py-12 px-4 sm:px-6 bg-slate-50/50 dark:bg-[#0b0f19]/40 relative overflow-y-auto">
+      <div className="w-full md:w-[60%] flex flex-col justify-center items-center py-12 px-4 sm:px-6 bg-background relative overflow-y-auto">
         
         {/* Mobile Header Logo */}
         <div className="flex md:hidden items-center gap-2 mb-8">
@@ -277,7 +277,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </div>
 
         <div className={`w-full max-w-md space-y-6 animate-fade-in-up ${shouldShake ? "animate-shake" : ""}`}>
-          <Card className="border-border shadow-xl backdrop-blur-sm bg-card/85">
+          <Card className="rounded-2xl border-border bg-card shadow-soft">
             <CardHeader className="space-y-1 pb-4">
               <CardTitle className="text-2xl font-bold tracking-tight text-center md:text-left">
                 {mode === "login" ? "Welcome back" : "Create your account"}
@@ -451,7 +451,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                       <Input
                         id="auth-fullname"
                         placeholder="Asha Developer"
-                        className={`peer block w-full rounded-md border bg-transparent px-3 pt-5 pb-1 text-sm focus:outline-none focus:ring-1 placeholder-transparent ${
+                        className={`peer block w-full rounded-md border bg-transparent px-3 h-12 pt-5 pb-1 text-sm focus:outline-none focus:ring-1 placeholder:text-transparent focus:placeholder:text-muted-foreground/60 ${
                           (form.formState.errors as any).fullName
                             ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500"
                             : "border-input focus:border-teal-600 focus:ring-teal-600"
@@ -485,7 +485,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                       <Input
                         id="auth-phone"
                         placeholder="Optional phone number"
-                        className={`peer block w-full rounded-md border bg-transparent px-3 pt-5 pb-1 text-sm focus:outline-none focus:ring-1 placeholder-transparent ${
+                        className={`peer block w-full rounded-md border bg-transparent px-3 h-12 pt-5 pb-1 text-sm focus:outline-none focus:ring-1 placeholder:text-transparent focus:placeholder:text-muted-foreground/60 ${
                           (form.formState.errors as any).phone
                             ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500"
                             : "border-input focus:border-teal-600 focus:ring-teal-600"
@@ -519,7 +519,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                       id="auth-email"
                       type="email"
                       placeholder="you@example.com"
-                      className={`peer block w-full rounded-md border bg-transparent px-3 pt-5 pb-1 pr-10 text-sm focus:outline-none focus:ring-1 placeholder-transparent ${
+                      className={`peer block w-full rounded-md border bg-transparent px-3 h-12 pt-5 pb-1 pr-10 text-sm focus:outline-none focus:ring-1 placeholder:text-transparent focus:placeholder:text-muted-foreground/60 ${
                         emailError
                           ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500"
                           : "border-input focus:border-teal-600 focus:ring-teal-600"
@@ -556,7 +556,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                       id="auth-password"
                       type={showPassword ? "text" : "password"}
                       placeholder="At least 8 characters"
-                      className={`peer block w-full rounded-md border bg-transparent px-3 pt-5 pb-1 pr-10 text-sm focus:outline-none focus:ring-1 placeholder-transparent ${
+                      className={`peer block w-full rounded-md border bg-transparent px-3 h-12 pt-5 pb-1 pr-10 text-sm focus:outline-none focus:ring-1 placeholder:text-transparent focus:placeholder:text-muted-foreground/60 ${
                         passwordError
                           ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500"
                           : "border-input focus:border-teal-600 focus:ring-teal-600"
@@ -640,7 +640,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
                         id="auth-confirm-password"
                         type="password"
                         placeholder="Confirm your password"
-                        className={`peer block w-full rounded-md border bg-transparent px-3 pt-5 pb-1 pr-10 text-sm focus:outline-none focus:ring-1 placeholder-transparent ${
+                        className={`peer block w-full rounded-md border bg-transparent px-3 h-12 pt-5 pb-1 pr-10 text-sm focus:outline-none focus:ring-1 placeholder:text-transparent focus:placeholder:text-muted-foreground/60 ${
                           showMismatchError
                             ? "border-rose-500 focus:border-rose-500 focus:ring-rose-500"
                             : "border-input focus:border-teal-600 focus:ring-teal-600"
