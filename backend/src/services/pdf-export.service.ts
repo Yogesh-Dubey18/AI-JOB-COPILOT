@@ -161,7 +161,7 @@ function categorizeSkills(skills: string[]): Record<string, string[]> {
     "Tools": []
   };
   
-  const frontendKeywords = ["react", "vue", "angular", "html", "css", "next", "tailwind", "typescript", "javascript", "js", "ts", "redux", "jquery", "sass", "bootstrap", "flutter", "swiftui", "webpack"];
+  const frontendKeywords = ["react", "vue", "angular", "html", "css", "next", "tailwind", "typescript", "javascript", "redux", "jquery", "sass", "bootstrap", "flutter", "swiftui", "webpack"];
   const backendKeywords = ["node", "express", "python", "java", "go", "golang", "c++", "c#", "django", "ruby", "rails", "rust", "php", "nestjs", "graphql", "spring", "flask", "fastapi", "solidity", "jwt", "auth", "api", "rest"];
   const databaseKeywords = ["mongodb", "mongoose", "postgresql", "postgres", "mysql", "redis", "sqlite", "oracle", "mariadb", "cassandra", "firebase", "dynamodb", "neo4j", "prisma", "sequelize"];
   const toolsKeywords = ["git", "docker", "kubernetes", "aws", "gcp", "azure", "jenkins", "vite", "npm", "github", "gitlab", "jira", "postman", "linux", "nginx", "ci/cd", "terraform", "vscode", "vs code", "vercel", "render"];

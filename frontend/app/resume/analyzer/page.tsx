@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Info, Sparkles, Trash2, XCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
 import { BulletReview } from "@/components/resume/BulletReview";
@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { api } from "@/lib/api";
+import { getActiveResumeId, setActiveResumeId } from "@/lib/active-resume";
 import { getStoredAccessToken } from "@/lib/auth-session";
 
 // v2 category colors
@@ -117,6 +118,11 @@ export default function ResumeAnalyzerPage() {
   };
 
   const resumes = useQuery({ queryKey: ["resumes"], queryFn: () => api.get<any[]>("/resumes"), retry: false });
+  // Continue with the resume chosen on the Upload or Check step.
+  useEffect(() => {
+    const active = getActiveResumeId();
+    if (active && (resumes.data || []).some((r: any) => r._id === active)) setResumeId((current) => current || active);
+  }, [resumes.data]);
   const analyze = useMutation({
     mutationFn: () => api.post<any>("/resumes/" + resumeId + "/analyze", { targetRole, jobDescription, anonymizeForAnalysis })
   });
@@ -174,7 +180,7 @@ export default function ResumeAnalyzerPage() {
               <select
                 className="h-10 flex-1 min-w-0 rounded-md border bg-background px-3 text-sm"
                 value={resumeId}
-                onChange={(e) => setResumeId(e.target.value)}
+                onChange={(e) => { setResumeId(e.target.value); setActiveResumeId(e.target.value); }}
               >
                 <option value="">Select resume</option>
                 {(resumes.data || []).map((r: any) => {

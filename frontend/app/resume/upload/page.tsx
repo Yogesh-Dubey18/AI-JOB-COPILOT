@@ -1,14 +1,16 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { Linkedin, Save, Upload } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowRight, Linkedin, Upload } from "lucide-react";
+import { useState } from "react";
+import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeading } from "@/components/shared/page-heading";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/status-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { setActiveResumeId } from "@/lib/active-resume";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 
@@ -19,8 +21,6 @@ export default function ResumeUploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");
   const [anonymizePreview, setAnonymizePreview] = useState(false);
-  const [draftSummary, setDraftSummary] = useState("");
-  const [draftSkills, setDraftSkills] = useState("");
   const upload = useMutation({
     mutationFn: async () => {
       const data = new FormData();
@@ -36,27 +36,6 @@ export default function ResumeUploadPage() {
       toast.error(err.message || "Failed to upload resume.");
     }
   });
-  const saveParsedData = useMutation({
-    mutationFn: async () => api.patch<any>("/resumes/" + upload.data?._id + "/parsed-data", {
-      parsedData: {
-        summary: draftSummary,
-        skills: draftSkills.split(",").map((skill) => skill.trim()).filter(Boolean)
-      }
-    }),
-    onSuccess: () => {
-      toast.success("Parsed resume edits saved successfully!");
-    },
-    onError: (err: any) => {
-      toast.error(err.message || "Failed to save parsed edits.");
-    }
-  });
-
-  useEffect(() => {
-    if (!upload.data?.parsedData) return;
-    setDraftSummary(upload.data.parsedData.summary || "");
-    setDraftSkills((upload.data.parsedData.skills || []).join(", "));
-  }, [upload.data]);
-
   const handleFile = (selected: File | null) => {
     setFileError("");
     setFile(null);
@@ -97,14 +76,14 @@ export default function ResumeUploadPage() {
             </div>
           </CardContent>
         </Card>
-        <Card className="mt-4" data-testid="upload-guide">
+        <Card data-testid="upload-guide">
           <CardHeader>
             <CardTitle>Resume Upload Guide</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>To ensure high-accuracy parsing and best ATS matching results, please follow these guidelines:</p>
             <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
-              <li><strong>Supported Formats:</strong> Only PDF and DOCX files are officially supported.</li>
+              <li><strong>Supported Formats:</strong> PDF, DOCX and TXT files are supported.</li>
               <li><strong>File Size Limit:</strong> Maximum allowed file size is 5MB.</li>
               <li><strong>Use Text-Based PDFs:</strong> Do not upload image-only or scanned PDFs. The parser extracts text content directly.</li>
               <li><strong>Recommended Sections:</strong> Ensure your resume explicitly includes: <em>Summary, Skills, Projects, Experience, Education,</em> and <em>Links</em> (GitHub/LinkedIn).</li>
@@ -113,29 +92,21 @@ export default function ResumeUploadPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Parsed preview</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Next step</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {upload.isPending ? <LoadingState title="Parsing resume" description="Extracting text and identifying skills, links, education, and projects." /> : null}
-            {!upload.isPending && !upload.data?.parsedData ? <EmptyState title="No parsed preview yet" description="Upload a resume to preview detected sections before analysis." /> : null}
+            {upload.isPending ? <LoadingState title="Reading your resume" description="Extracting text and finding your sections." /> : null}
+            {!upload.isPending && !upload.data?.parsedData ? <EmptyState title="Nothing uploaded yet" description="After the upload you will check what was read, then fix and export." /> : null}
             {upload.data?.parsedData ? (
-              <div className="space-y-3">
+              <div className="space-y-3 text-sm">
                 {upload.data.parsedData.redactedPreview ? (
-                  <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                  <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
                     Anonymized preview generated. Redacted fields: {(upload.data.parsedData.redactedFields || []).join(", ") || "none"}.
                   </div>
                 ) : null}
-                <label className="space-y-1 text-sm font-medium">
-                  Parsed summary
-                  <textarea className="min-h-28 w-full rounded-md border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary/30" value={draftSummary} onChange={(event) => setDraftSummary(event.target.value)} />
-                </label>
-                <label className="space-y-1 text-sm font-medium">
-                  Parsed skills
-                  <Input value={draftSkills} onChange={(event) => setDraftSkills(event.target.value)} placeholder="React, Node.js, MongoDB" />
-                </label>
-                <Button type="button" variant="outline" disabled={saveParsedData.isPending} onClick={() => saveParsedData.mutate()}><Save className="h-4 w-4" /> {saveParsedData.isPending ? "Saving..." : "Save parsed edits"}</Button>
-                {saveParsedData.isSuccess ? <p className="text-sm text-emerald-600">Parsed resume edits saved.</p> : null}
-                {saveParsedData.isError ? <ErrorState description={saveParsedData.error instanceof Error ? saveParsedData.error.message : "Could not save parsed edits."} /> : null}
-                <pre aria-label="Parsed resume preview" className="max-h-96 overflow-auto rounded-md bg-muted p-4 text-xs">{JSON.stringify(upload.data.parsedData.redactedPreview || upload.data.parsedData, null, 2)}</pre>
+                <p>Your resume was read. Check that each detail landed in the right place before you rely on any score.</p>
+                <Link href="/resume/check" onClick={() => setActiveResumeId(upload.data._id)}>
+                  <Button type="button">Check what we read <ArrowRight className="h-4 w-4" /></Button>
+                </Link>
               </div>
             ) : null}
           </CardContent>

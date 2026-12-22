@@ -95,3 +95,16 @@ describe("PDF text cleaning", () => {
     expect(sanitizePdfText("Reduced load time by 40%")).toContain("40%");
   });
 });
+
+describe("address detection", () => {
+  it("does not print a job line as the candidate's address", async () => {
+    const { parseResumeText } = await import("../src/services/resume-parser.service.js");
+    const parsed: any = parseResumeText("Asha Rao\nasha@gmail.com\nSkills\nReact\nExperience\nFrontend Developer, Acme Labs\n- Built a chart");
+    expect(parsed.location || "").toBe("");
+  });
+  it("still reads an address from the header", async () => {
+    const { parseResumeText } = await import("../src/services/resume-parser.service.js");
+    const parsed: any = parseResumeText("Asha Rao\nPune, Maharashtra\nasha@gmail.com\nSkills\nReact");
+    expect(parsed.location).toBe("Pune, Maharashtra");
+  });
+});

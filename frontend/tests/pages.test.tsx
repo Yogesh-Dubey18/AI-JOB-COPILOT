@@ -229,7 +229,7 @@ describe("frontend pages", () => {
     expect(screen.getByText(/LinkedIn import/i)).toBeInTheDocument();
     // Phase 4: Resume upload guide
     expect(screen.getByTestId("upload-guide")).toBeInTheDocument();
-    expect(screen.getByText(/Only PDF and DOCX files/i)).toBeInTheDocument();
+    expect(screen.getByText(/PDF, DOCX and TXT files/i)).toBeInTheDocument();
   });
   it("resume analyzer page renders", () => {
     renderWithProviders(<ResumeAnalyzerPage />);

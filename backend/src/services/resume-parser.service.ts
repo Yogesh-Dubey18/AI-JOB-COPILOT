@@ -469,7 +469,10 @@ export function parseResumeText(text: string, userFullName?: string, userProfile
     }
   }
   if (!location) {
-    for (const line of nonDbLines) {
+    // An address lives in the header. Further down, "Frontend Developer, Acme Labs" is a job, not a place.
+    const firstSection = nonDbLines.findIndex((l) => /^(summary|objective|profile|skills|technical skills|experience|work experience|projects|education)\b/i.test(l));
+    for (const line of nonDbLines.slice(0, firstSection >= 0 ? firstSection : 6)) {
+      if (/\b(developer|engineer|intern|analyst|manager|designer|consultant|architect|student)\b/i.test(line)) continue;
       if (line.includes(",") && !line.includes("@") && !line.includes("github.com") && !line.includes("linkedin.com") && line.length < 40) {
         const parts = line.split(",");
         if (parts.length === 2 && parts[0].trim().match(/^[a-zA-Z\s]+$/) && parts[1].trim().match(/^[a-zA-Z\s]+$/)) {
