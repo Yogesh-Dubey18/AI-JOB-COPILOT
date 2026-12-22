@@ -1,7 +1,8 @@
 import { aiService, preserveSourceProjectBullets } from "../ai/ai.service.js";
 import { ApiError } from "../utils/ApiError.js";
-import { createRecord, findOneRecord, findRecordById } from "../utils/repository.js";
+import { createRecord, findOneRecord, findRecordById, updateRecord } from "../utils/repository.js";
 import { scoreResumeAgainstJobDescription, scoreResumeForRole } from "./ats-scoring.service.js";
+import { reviewResumeBullets } from "./bullet-review.service.js";
 import { anonymizeResumeRecord } from "./resume-parser.service.js";
 import { createNotification } from "./notification.service.js";
 import { getJob } from "./job.service.js";
@@ -138,7 +139,8 @@ export async function analyzeResume(userId: string, resumeId: string, options: A
     console.error("Failed to trigger resume analysis notification:", error);
   }
 
-  return analysisRecord;
+  // Computed from the stored bullets, so it always reflects the resume as it is now.
+  return { ...analysisRecord, bulletReview: reviewResumeBullets(resume.parsedData) };
 }
 
 function calculateAtsScore(resume: any): number {
@@ -649,26 +651,43 @@ export async function generateImprovements(userId: string, resumeId: string) {
   };
 }
 
-export async function applySingleImprovement(userId: string, resumeId: string, improvementId: string, section: string, newContent: string) {
+export async function applySingleImprovement(userId: string, resumeId: string, improvementId: string, section: string, newContent: string, currentContent = "") {
   const resume = await findRecordById("resumes", resumeId);
   if (!resume || String(resume.userId) !== userId) throw new ApiError(404, "Resume not found");
-  
-  const parsedData = { ...(resume.parsedData || {}) };
-  const normalizedSection = section.toLowerCase();
-  
-  if (normalizedSection === "summary") {
-    parsedData.summary = newContent;
-  } else if (normalizedSection === "skills" && Array.isArray(parsedData.skills)) {
-    if (!parsedData.skills.includes(newContent)) {
-      parsedData.skills.push(newContent);
+  const next = String(newContent || "").trim();
+  if (!next) throw new ApiError(400, "There is no replacement text for this suggestion");
+
+  const parsedData = JSON.parse(JSON.stringify(resume.parsedData || {}));
+  const target = String(section || "").toLowerCase();
+  const current = String(currentContent || "").trim();
+  let changed = false;
+
+  if (target === "summary") {
+    parsedData.summary = next;
+    changed = true;
+  } else if (target === "skills") {
+    parsedData.skills = Array.isArray(parsedData.skills) ? parsedData.skills : [];
+    if (next.length <= 40 && !parsedData.skills.includes(next)) {
+      parsedData.skills.push(next);
+      changed = true;
     }
-  } else if (normalizedSection === "projects" && Array.isArray(parsedData.projects) && parsedData.projects.length > 0) {
-    if (parsedData.projects[0].bullets) {
-      parsedData.projects[0].bullets[0] = newContent;
+  } else if (current) {
+    // Replace exactly the bullet the suggestion was about, never whichever happens to be first.
+    for (const key of ["experience", "projects"]) {
+      for (const entry of parsedData[key] || []) {
+        const index = Array.isArray(entry?.bullets) ? entry.bullets.findIndex((bullet: unknown) => String(bullet).trim() === current) : -1;
+        if (index >= 0 && !changed) {
+          entry.bullets[index] = next;
+          changed = true;
+        }
+      }
     }
   }
 
-  return { updated: true, improvementId, section, newContent, parsedData };
+  if (!changed) throw new ApiError(409, "Could not find the text to replace. Run the improvements again.");
+  parsedData.updatedByUser = true;
+  await updateRecord("resumes", resumeId, { parsedData });
+  return { updated: true, improvementId, section, newContent: next, parsedData };
 }
 
 export async function compareResumes(userId: string, resumeId1: string, resumeId2: string) {

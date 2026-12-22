@@ -309,7 +309,7 @@ function preprocessProjectLines(rawLines: string[]): string[] {
 }
 
 function isNewProjectTitle(line: string, nextLine: string | undefined, isFirstLine: boolean): { isTitle: boolean; name: string; tech: string } {
-  const clean = line.trim().replace(bulletMarkerRegex, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2000}-\u{2BFF}📌🛠💻🎯📚🧑💻❖✦➢➤▪▫%¸]/gu, "").trim();
+  const clean = line.trim().replace(bulletMarkerRegex, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2000}-\u{2BFF}📌🛠💻🎯📚🧑💻❖✦➢➤▪▫]/gu, "").replace(/%¸/g, "").trim();
 
   if (clean.includes("·")) return { isTitle: false, name: "", tech: "" };
   if (bulletMarkerRegex.test(line)) return { isTitle: false, name: "", tech: "" };
@@ -372,7 +372,7 @@ function isNewProjectTitle(line: string, nextLine: string | undefined, isFirstLi
     }
   }
 
-  const cleanNextLine = nextLine ? nextLine.replace(bulletMarkerRegex, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2000}-\u{2BFF}📌🛠💻🎯📚🧑💻❖✦➢➤▪▫%¸]/gu, "").trim() : "";
+  const cleanNextLine = nextLine ? nextLine.replace(bulletMarkerRegex, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2000}-\u{2BFF}📌🛠💻🎯📚🧑💻❖✦➢➤▪▫]/gu, "").replace(/%¸/g, "").trim() : "";
   const isNextTechLine = nextLine ? (nextLine.includes("·") || techHeaderRegex.test(nextLine) || isImplicitTechLine(nextLine)) : false;
   const isNextBulletVerb = cleanNextLine ? strongActionVerbs.test(cleanNextLine) : false;
 
@@ -387,7 +387,7 @@ export function parseResumeText(text: string, userFullName?: string, userProfile
   const sanitizeStr = (s: any): string => {
     if (!s || typeof s !== "string") return "";
     return s
-      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}📌🛠💻🎯📚🧑💻❖✦➢➤▪▫%¸]/gu, "")
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}📌🛠💻🎯📚🧑💻❖✦➢➤▪▫]/gu, "").replace(/%¸/g, "")
       .replace(/\bMarcket\b/gi, "Market")
       .replace(/\bWesite\b/gi, "Website")
       .replace(/\s{2,}/g, " ")
@@ -584,7 +584,8 @@ export function parseResumeText(text: string, userFullName?: string, userProfile
 
   // 4. Summary Text
   let summaryText = sections.summary.join(" ")
-    .replace(/[·%!•]/g, "")
+    .replace(/%¸/g, "")
+    .replace(/[·•]/g, "")
     .replace(/\s+/g, " ")
     .trim();
   summaryText = summaryText
@@ -734,7 +735,7 @@ export function parseResumeText(text: string, userFullName?: string, userProfile
           currentProject.tech = `${currentProject.tech} · ${cleanTech}`;
         }
       } else {
-        const bulletText = line.replace(bulletMarkerRegex, "").replace(/^\d+[\.\)]\s*/, "").replace(/[\u2756\u2726\u27A2\u27A4\u25AA\u25AB❖✦➢➤▪▫%¸]/g, "").replace(/\bWesite\b/gi, "Website").trim();
+        const bulletText = line.replace(bulletMarkerRegex, "").replace(/^\d+[\.\)]\s*/, "").replace(/[\u2756\u2726\u27A2\u27A4\u25AA\u25AB❖✦➢➤▪▫]/g, "").replace(/%¸/g, "").replace(/\bWesite\b/gi, "Website").trim();
         if (bulletText && bulletText.length > 5) {
           currentProject.bullets.push(bulletText);
         }
@@ -778,7 +779,10 @@ export function parseResumeText(text: string, userFullName?: string, userProfile
     if (isExpHeader && line.length < 30) continue;
 
     const bulletText = line.replace(bulletMarkerRegex, "").trim();
-    if (/^[A-Z0-9\s,\-\|\(\)\–\—\.\/]+$/i.test(line) && (line.includes("|") || line.includes(" - ") || line.includes(" — ") || /\b(20\d{2}|present|fresher)\b/i.test(line))) {
+    // "Frontend Developer, Acme Labs" is a heading even without dates: short, unbulleted, names a role.
+    const isRoleHeader = !bulletMarkerRegex.test(line) && line.length <= 90 && !/[.%]$/.test(line)
+      && /^[^.]*\b(developer|engineer|intern|analyst|manager|designer|consultant|associate|executive|specialist|trainee|administrator|architect)\b\s*(,|\bat\b|@)\s*\S/i.test(line);
+    if (isRoleHeader || (/^[A-Z0-9\s,\-\|\(\)\–\—\.\/]+$/i.test(line) && (line.includes("|") || line.includes(" - ") || line.includes(" — ") || /\b(20\d{2}|present|fresher)\b/i.test(line)))) {
       if (currentExp) {
         experience.push(currentExp);
       }

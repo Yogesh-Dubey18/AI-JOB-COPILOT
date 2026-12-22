@@ -9,6 +9,7 @@ import {
   Users2, Wrench, X
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import { ResumeSubNav } from "@/components/resume/ResumeSubNav";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clearAuthSession } from "@/lib/auth-session";
 import { api } from "@/lib/api";
@@ -179,7 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         </> : null}
 
-        <main className="mx-auto max-w-7xl px-4 py-5 sm:py-6 lg:px-8"><AiModeNotice />{children}</main>
+        <main className="mx-auto max-w-7xl px-4 py-5 sm:py-6 lg:px-8">{pathname.startsWith("/resume") ? <ResumeSubNav /> : null}<AiModeNotice />{children}</main>
         <footer className="border-t px-4 py-3 text-center text-xs text-muted-foreground lg:px-8">
           Built by <a href="https://github.com/Yogesh-Dubey18" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">Yogesh Dubey</a>
           {" · "}<a href="https://github.com/Yogesh-Dubey18/AI-JOB-COPILOT" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">GitHub</a>

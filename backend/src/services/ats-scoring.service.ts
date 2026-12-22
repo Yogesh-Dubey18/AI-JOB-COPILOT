@@ -119,7 +119,11 @@ function scoreContent(resume: any): { score: number; max: number; why: string; i
   const rawText = String(resume?.rawText || "");
   const parsed = resume?.parsedData || {};
   const wordCount = rawText.split(/\s+/).filter(Boolean).length;
-  const bullets = [...(parsed.projects || []), ...(parsed.experience || [])].map((b) => String(b?.bullets || b?.description || b || "").toLowerCase());
+  // One item per bullet: joining an entry's bullets into one string counted a whole project as a single bullet.
+  const bullets = [...(parsed.projects || []), ...(parsed.experience || [])]
+    .flatMap((entry) => (Array.isArray(entry?.bullets) && entry.bullets.length ? entry.bullets : [entry?.description || (typeof entry === "string" ? entry : "")]))
+    .filter(Boolean)
+    .map((bullet) => String(bullet).toLowerCase());
 
   const detectedActionVerbs = actionVerbs.filter((verb) => rawText.toLowerCase().includes(verb));
   const detectedPassivePhrases = bullets.filter((b) => passiveVoicePatterns.some((p) => p.test(b)));
@@ -241,8 +245,9 @@ function scoreBestPractices(resume: any): { score: number; max: number; why: str
   const hasPhone = phoneRaw.replace(/\D/g, "").length >= 10;
   const hasLinkedIn = /linkedin\.com/i.test(allText);
   const hasGitHub = /github\.com/i.test(allText);
-  const hasPersonalEmail = /gmail\.com|yahoo\.com|outlook\.com|hotmail\.com/i.test(emailRaw);
-  const hasProfessionalEmail = hasEmail && !hasPersonalEmail;
+  // Gmail or Outlook is normal for candidates. Only flag addresses that read unprofessionally.
+  const unprofessionalEmail = /(cool|sexy|hot|dude|babe|killer|420|69)[^@]*@|@[^@]*(tempmail|mailinator|yopmail)/i.test(emailRaw);
+  const hasProfessionalEmail = hasEmail && !unprofessionalEmail;
 
   // Points: email (0-5), phone (0-5), LinkedIn (0-4), GitHub (0-4), professional email bonus (0-2)
   const emailScore = hasEmail ? 5 : 0;
@@ -257,7 +262,7 @@ function scoreBestPractices(resume: any): { score: number; max: number; why: str
   if (!hasPhone) issues.push("Phone number not detected or has fewer than 10 digits.");
   if (!hasLinkedIn) issues.push("No LinkedIn URL found. Add your LinkedIn profile link.");
   if (!hasGitHub) issues.push("No GitHub URL found. For tech roles, GitHub is expected.");
-  if (hasPersonalEmail) issues.push("Consider using a professional email (custom domain) on a formal resume.");
+  if (unprofessionalEmail) issues.push("Use a simple name-based email address.");
 
   const why = `Best practices score ${score}/20: Email ${hasEmail ? "found" : "missing"}, Phone ${hasPhone ? "found" : "missing"}, LinkedIn ${hasLinkedIn ? "found" : "missing"}, GitHub ${hasGitHub ? "found" : "missing"}.`;
   return { score, max: 20, why, issues };

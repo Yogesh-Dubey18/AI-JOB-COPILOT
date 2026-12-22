@@ -311,9 +311,7 @@ describe("frontend pages", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("ats-disclaimer")).toBeInTheDocument();
-      expect(screen.getByTestId("suggestions-checklist")).toBeInTheDocument();
       expect(screen.getAllByText("Add Docker keywords")[0]).toBeInTheDocument();
-      expect(screen.getByTestId("apply-suggestions-button")).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole("button", { name: /Generate world-class resume/i }));

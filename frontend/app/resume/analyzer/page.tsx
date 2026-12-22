@@ -2,9 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Info, Sparkles, Trash2, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
+import { BulletReview } from "@/components/resume/BulletReview";
 import { PageHeading } from "@/components/shared/page-heading";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,7 +47,6 @@ export default function ResumeAnalyzerPage() {
   const [targetRole, setTargetRole] = useState("Full Stack Developer");
   const [jobDescription, setJobDescription] = useState("");
   const [anonymizeForAnalysis, setAnonymizeForAnalysis] = useState(false);
-  const [selectedSuggestions, setSelectedSuggestions] = useState<string[]>([]);
   const [showWhyScores, setShowWhyScores] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadError, setDownloadError] = useState("");
@@ -126,9 +126,6 @@ export default function ResumeAnalyzerPage() {
   const jobCoverage = result?.jobDescriptionCoverage;
   const categoryScores: Record<string, { score: number; max: number; why: string }> = result?.categoryScores || {};
 
-  const improve = useMutation({
-    mutationFn: () => api.post<any>("/resumes/" + resumeId + "/improve", { targetRole })
-  });
   const worldClass = useMutation({
     mutationFn: () => api.post<any>("/resumes/generate-world-class", { resumeId, targetRole })
   });
@@ -137,10 +134,19 @@ export default function ResumeAnalyzerPage() {
   const [improvementsData, setImprovementsData] = useState<any>(null);
   const getImprovements = useMutation({
     mutationFn: () => api.post<any>(`/resumes/${resumeId}/improve`),
-    onSuccess: (data) => setImprovementsData(data)
+    onSuccess: (data) => { setImprovementsData(data); setAppliedIds([]); }
   });
+  const [appliedIds, setAppliedIds] = useState<string[]>([]);
+  const refreshAfterEdit = () => {
+    void queryClient.invalidateQueries({ queryKey: ["resumes"] });
+    analyze.mutate();
+  };
   const applySingleImp = useMutation({
-    mutationFn: (body: any) => api.post<any>(`/resumes/${resumeId}/apply-improvement`, body)
+    mutationFn: (body: any) => api.post<any>(`/resumes/${resumeId}/apply-improvement`, body),
+    onSuccess: (_data, body: any) => {
+      setAppliedIds((prev) => [...prev, body.improvementId]);
+      refreshAfterEdit();
+    }
   });
 
   const [jdRole, setJdRole] = useState("");
@@ -153,22 +159,6 @@ export default function ResumeAnalyzerPage() {
     onSuccess: (data) => setTailorResult(data)
   });
 
-  useEffect(() => {
-    if (result?.improvementSuggestions) {
-      setSelectedSuggestions(result.improvementSuggestions);
-    } else {
-      setSelectedSuggestions([]);
-    }
-  }, [result]);
-
-  const toggleSuggestion = (suggestion: string) => {
-    setSelectedSuggestions((prev) =>
-      prev.includes(suggestion)
-        ? prev.filter((s) => s !== suggestion)
-        : [...prev, suggestion]
-    );
-  };
-
   return (
     <AppShell>
       <PageHeading
@@ -177,7 +167,7 @@ export default function ResumeAnalyzerPage() {
       />
       <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
         {/* --- Inputs Panel --- */}
-        <Card>
+        <Card className="lg:sticky lg:top-24 lg:self-start">
           <CardHeader><CardTitle>Analyze resume</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center gap-2">
@@ -305,10 +295,17 @@ export default function ResumeAnalyzerPage() {
                     <div className="text-sm font-semibold text-muted-foreground mt-0.5">{result.gradeLabel}</div>
                   </div>
                 ) : (
-                  <ScoreGauge score={result?.atsScore || 0} label={result ? `${result.resumeLevel || ""} — ${targetRole}` : "Run analysis to see score"} />
+                  result ? <ScoreGauge score={result.atsScore || 0} label={`${result.resumeLevel || ""} — ${targetRole}`} /> : (
+                    <div className="py-4 text-center">
+                      <p className="text-lg font-semibold">No analysis yet</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Pick a resume and press Analyze. No resume here? <Link href="/resume/upload" className="font-medium text-primary hover:underline">Upload one</Link>.
+                      </p>
+                    </div>
+                  )
                 )}
-                <Progress value={result?.atsScore || 0} />
-                <p className="text-xs text-muted-foreground">{result?.recruiterView || "Score out of 100"}</p>
+                {result ? <Progress value={result.atsScore || 0} /> : null}
+                {result ? <p className="text-xs text-muted-foreground">{result.recruiterView || "Score out of 100"}</p> : null}
               </div>
 
               {/* Score Breakdown Visual Bars */}
@@ -339,19 +336,19 @@ export default function ResumeAnalyzerPage() {
               )}
 
               {/* Quick Win Tips Callout */}
-              {result && (
+              {result?.improvementSuggestions?.length ? (
                 <div className="bg-amber-50 border border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/50 rounded-lg p-4 mt-4">
                   <h3 className="font-bold text-amber-800 dark:text-amber-300 mb-2.5 flex items-center gap-1.5 text-sm">
                     ⚡ Quick Wins — Do These First
                   </h3>
-                  {(improvementsData?.quickWins || result.improvementSuggestions?.slice(0, 3) || ["Quantify project metrics with numbers and percentages", "Add GitHub link to your resume header", "Inject missing technical keywords for target role"]).map((win: string, i: number) => (
+                  {(result.improvementSuggestions.slice(0, 3)).map((win: string, i: number) => (
                     <div key={i} className="flex items-center gap-2 mb-1.5">
                       <span className="text-amber-600 dark:text-amber-400 font-bold">→</span>
                       <span className="text-xs text-amber-900 dark:text-amber-200 font-medium">{win}</span>
                     </div>
                   ))}
                 </div>
-              )}
+              ) : null}
 
               {/* 5-Category Breakdown (v2) */}
               {Object.keys(categoryScores).length > 0 && (
@@ -428,6 +425,15 @@ export default function ResumeAnalyzerPage() {
             </CardContent>
           </Card>
 
+          {result?.bulletReview ? (
+            <BulletReview
+              resumeId={resumeId}
+              parsedData={(resumes.data || []).find((r: any) => r._id === resumeId)?.parsedData}
+              review={result.bulletReview}
+              onSaved={refreshAfterEdit}
+            />
+          ) : null}
+
           {/* World-class resume generator */}
           {worldClassResume && (
             <Card className="border-primary/30" data-testid="world-class-resume-preview">
@@ -437,8 +443,7 @@ export default function ResumeAnalyzerPage() {
               <CardContent className="space-y-4">
                 {worldClass.data?.atsScore !== undefined && (
                   <div className="rounded-md border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200">
-                    <p className="text-lg font-bold">Your ATS Score: {worldClass.data.atsScore}/100 ✅</p>
-                    <p className="text-sm text-emerald-800 dark:text-emerald-300">Your resume is ready to beat 90% of applicants!</p>
+                    <p className="text-lg font-bold">Your ATS Score: {worldClass.data.atsScore}/100</p>
                   </div>
                 )}
                 <div className="rounded-md border bg-muted/40 p-3 text-sm">
@@ -671,54 +676,6 @@ export default function ResumeAnalyzerPage() {
           )}
 
           {/* Gap Improvement Action Center */}
-          {result && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Gap Improvement Action Center</CardTitle>
-              </CardHeader>
-              <CardContent data-testid="suggestions-checklist" className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Select the ATS recommendations you want to apply to your tailored resume draft. Review all suggestions before use.
-                </p>
-                <div className="space-y-2">
-                  {(result.improvementSuggestions || []).map((suggestion: string, idx: number) => {
-                    const isSelected = selectedSuggestions.includes(suggestion);
-                    return (
-                      <label key={idx} className="flex items-start gap-3 rounded border p-2.5 text-sm hover:bg-muted/50 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          className="mt-0.5"
-                          checked={isSelected}
-                          onChange={() => toggleSuggestion(suggestion)}
-                        />
-                        <span>{suggestion}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setSelectedSuggestions(result.improvementSuggestions || [])}
-                  >
-                    Select All
-                  </Button>
-                  <Button
-                    data-testid="apply-suggestions-button"
-                    disabled={improve.isPending || selectedSuggestions.length === 0}
-                    onClick={() => improve.mutate()}
-                  >
-                    {improve.isPending ? "Applying..." : "Apply Checked Suggestions"}
-                  </Button>
-                </div>
-                {improve.isError && (
-                  <p className="text-sm text-destructive" role="alert">
-                    {improve.error instanceof Error ? improve.error.message : "Failed to apply improvements."}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          )}
 
           {/* One-Click Actionable Improvement Suggestions Panel */}
           {result && (
@@ -738,11 +695,12 @@ export default function ResumeAnalyzerPage() {
                 </Button>
               </CardHeader>
               <CardContent className="space-y-3">
+                {applySingleImp.isError ? <p role="alert" className="text-sm text-danger">{applySingleImp.error instanceof Error ? applySingleImp.error.message : "Could not apply this change."}</p> : null}
+                {getImprovements.isError ? <p role="alert" className="text-sm text-danger">Could not get improvements. Try again.</p> : null}
                 {improvementsData ? (
                   <div>
                     <div className="flex items-center justify-between mb-3 border-b pb-2">
                       <span className="text-xs font-semibold text-muted-foreground">Category Improvements</span>
-                      <span className="text-xs font-bold text-blue-600 dark:text-blue-400">Score: {improvementsData.overallScore}/100</span>
                     </div>
                     {improvementsData.improvements?.map((imp: any) => (
                       <div key={imp.id} className="border rounded p-3 mb-2 bg-card">
@@ -759,14 +717,18 @@ export default function ResumeAnalyzerPage() {
                           {imp.current && <p className="text-rose-500 font-medium">Before: {imp.current}</p>}
                           {imp.improved && <p className="text-emerald-600 dark:text-emerald-400 font-medium">After: {imp.improved}</p>}
                         </div>
-                        <Button
-                          size="sm"
-                          disabled={applySingleImp.isPending}
-                          onClick={() => applySingleImp.mutate({ improvementId: imp.id, section: imp.section, newContent: imp.improved })}
-                          className="mt-2 text-xs h-8 bg-blue-600 hover:bg-blue-700 text-white"
-                        >
-                          ✨ Apply This Improvement
-                        </Button>
+                        {imp.improved ? (
+                          <Button
+                            size="sm"
+                            disabled={applySingleImp.isPending || appliedIds.includes(imp.id)}
+                            onClick={() => applySingleImp.mutate({ improvementId: imp.id, section: imp.section, newContent: imp.improved, currentContent: imp.current })}
+                            className="mt-2 h-8 text-xs"
+                          >
+                            {appliedIds.includes(imp.id) ? "Saved to resume" : "Apply and save"}
+                          </Button>
+                        ) : (
+                          <p className="mt-2 text-xs text-muted-foreground">Only you know the facts here. Edit it in the bullet check or the Resume Builder.</p>
+                        )}
                       </div>
                     ))}
                     {improvementsData.quickWins?.length > 0 && (
@@ -861,49 +823,6 @@ export default function ResumeAnalyzerPage() {
           </Card>
 
           {/* Draft Preview */}
-          {improve.data && (
-            <Card className="border-emerald-300" data-testid="draft-preview">
-              <CardContent className="pt-6 space-y-4">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <p className="font-bold text-base text-emerald-800 dark:text-emerald-300">Tailored Resume Draft Preview</p>
-                  <span className="rounded bg-emerald-100 dark:bg-emerald-900/60 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                    Draft Score: {improve.data.atsScore}%
-                  </span>
-                </div>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Updated Summary</p>
-                  <p className="text-sm rounded border bg-muted/40 p-3 leading-relaxed">{improve.data.content?.summary}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Updated Skills</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(improve.data.content?.skills || []).map((skill: string) => (
-                      <span key={skill} className="rounded bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{skill}</span>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Improved Projects / Bullets</p>
-                  <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1">
-                    {(improve.data.content?.projects || []).map((project: string, i: number) => (
-                      <li key={i}>{project}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-2 border-t">
-                  <Link href={`/pdf-export?versionId=${improve.data._id}`}>
-                    <Button>Generate Updated Resume PDF</Button>
-                  </Link>
-                  <Link href={`/jobs?fromResume=${resumeId}&role=${encodeURIComponent(targetRole)}`}>
-                    <Button variant="outline" data-testid="discover-jobs-button">Discover Matching Jobs</Button>
-                  </Link>
-                  <Link href="/guided-workflow">
-                    <Button variant="ghost">Continue to Application Workflow</Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          )}
 
           {/* Parser warnings */}
           {(result?.parserWarnings || []).length > 0 && (

@@ -85,7 +85,7 @@ export function sanitizePdfText(val: unknown): string {
 function cleanPdfString(val: unknown): string {
   if (val == null) return "";
   let str = String(val)
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}📌🛠💻🎯📚🧑💻❖✦➢➤▪▫%¸]/gu, "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}📌🛠💻🎯📚🧑💻❖✦➢➤▪▫]/gu, "").replace(/%¸/g, "")
     .replace(/\bMarcket\b/gi, "Market")
     .replace(/\bWesite\b/gi, "Website")
     .replace(/\bFullStack\b/gi, "Full Stack")

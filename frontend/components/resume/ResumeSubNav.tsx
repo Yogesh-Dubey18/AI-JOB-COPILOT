@@ -2,25 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Edit3, FileDown, GitCompare, History, LayoutTemplate, Target } from "lucide-react";
+import { BarChart3, Upload, Edit3, FileDown, GitCompare, History, LayoutTemplate, Target } from "lucide-react";
 
 const RESUME_NAV_ITEMS = [
+  { href: "/resume/upload", label: "Upload", icon: Upload },
   { href: "/resume/analyzer", label: "Resume Analyzer", icon: BarChart3 },
   { href: "/resume/builder", label: "Resume Builder", icon: Edit3 },
   { href: "/pdf-export", label: "PDF Export", icon: FileDown },
   { href: "/compare", label: "Compare Resumes", icon: GitCompare },
   { href: "/compare-job", label: "Compare vs Job", icon: Target },
   { href: "/resume-examples", label: "Resume Examples", icon: LayoutTemplate },
-  { href: "/resume/versions", label: "Analysis History", icon: History }
+  { href: "/resume/versions", label: "Saved Versions", icon: History }
 ];
 
-export default function ResumeLayout({ children }: { children: React.ReactNode }) {
+export function ResumeSubNav() {
   const pathname = usePathname();
 
   return (
-    <div className="space-y-6">
-      {/* Resume Sub-Navigation Bar */}
-      <div className="border-b bg-card px-4 py-2 flex items-center gap-1 overflow-x-auto rounded-lg shadow-sm">
+    <nav aria-label="Resume tools" className="mb-5 flex flex-wrap items-center gap-1 rounded-xl border bg-card p-1.5">
         {RESUME_NAV_ITEMS.map((item) => {
           const isActive = pathname === item.href;
           const Icon = item.icon;
@@ -39,8 +38,6 @@ export default function ResumeLayout({ children }: { children: React.ReactNode }
             </Link>
           );
         })}
-      </div>
-      <div>{children}</div>
-    </div>
+    </nav>
   );
 }
