@@ -4,6 +4,7 @@ import { resumeUpload } from "../middlewares/upload.middleware.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { analyzeResume, generateWorldClassResume, improveResume, generateImprovements, applySingleImprovement, tailorResumeToJD, compareResumes, compareResumesVsJob, getResumeExamples } from "../services/resume-analysis.service.js";
 import { deleteResume, getResume, getResumeVersion, listResumeVersions, listResumes, updateResumeParsedData, uploadResume } from "../services/resume.service.js";
+import { rewriteBullet } from "../services/bullet-rewrite.service.js";
 import { exportResumePdf } from "../services/pdf-export.service.js";
 import { scoreResumeForRole, scoreResumeAgainstJobDescription } from "../services/ats-scoring.service.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -122,6 +123,7 @@ router.get("/:id", asyncHandler(async (req, res) => res.json({ success: true, da
 router.patch("/:id/parsed-data", asyncHandler(async (req, res) => res.json({ success: true, data: await updateResumeParsedData(req.user!.id, param(req.params.id), req.body.parsedData || req.body) })));
 router.post("/:id/analyze", asyncHandler(async (req, res) => res.status(201).json({ success: true, data: await analyzeResume(req.user!.id, param(req.params.id), { targetRole: req.body.targetRole, jobDescription: req.body.jobDescription, anonymizeForAnalysis: Boolean(req.body.anonymizeForAnalysis) }) })));
 router.post("/:id/improve", asyncHandler(async (req, res) => res.status(201).json({ success: true, data: await generateImprovements(req.user!.id, param(req.params.id)) })));
+router.post("/:id/rewrite-bullet", asyncHandler(async (req, res) => res.json({ success: true, data: await rewriteBullet(req.user!.id, param(req.params.id), String(req.body.bullet || ""), req.body.answers || {}) })));
 router.post("/:id/apply-improvement", asyncHandler(async (req, res) => res.status(200).json({ success: true, data: await applySingleImprovement(req.user!.id, param(req.params.id), req.body.improvementId, req.body.section, req.body.newContent, req.body.currentContent) })));
 router.post("/:id/tailor-to-jd", asyncHandler(async (req, res) => res.status(201).json({ success: true, data: await tailorResumeToJD(req.user!.id, param(req.params.id), req.body.jobDescription, req.body.jobTitle, req.body.company) })));
 router.post("/:id/export-pdf", asyncHandler(async (req, res) => res.status(201).json({ success: true, data: await exportResumePdf(req.user!.id, param(req.params.id)) })));

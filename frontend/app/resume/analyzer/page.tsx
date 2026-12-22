@@ -171,9 +171,9 @@ export default function ResumeAnalyzerPage() {
         title="AI Resume ATS Analyzer"
         description="5-category ATS scoring with 'why this score' explanations, keyword coverage, and gap improvement action center."
       />
-      <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
+      <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
         {/* --- Inputs Panel --- */}
-        <Card className="lg:sticky lg:top-24 lg:self-start">
+        <Card className="xl:sticky xl:top-24 xl:self-start">
           <CardHeader><CardTitle>Analyze resume</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center gap-2">

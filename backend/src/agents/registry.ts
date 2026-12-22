@@ -28,7 +28,7 @@ export const AGENTS: AgentSpec[] = [
     id: "resume-intelligence",
     name: "Resume Intelligence Agent",
     responsibility: "Scores a resume for a target role and proposes truthful, specific improvements.",
-    features: ["resume-analysis", "resume-improvement"],
+    features: ["resume-analysis", "resume-improvement", "bullet-rewrite"],
     dataAccess: ["selected resume (optionally anonymised)", "target role", "pasted job description", "deterministic ATS score"],
     instructions: [
       "Ground every strength, weakness and suggestion in text that appears in the resume.",

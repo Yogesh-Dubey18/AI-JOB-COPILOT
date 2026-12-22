@@ -784,6 +784,12 @@ export const aiService = {
   portfolioGenerator: (userId: string | undefined, context: any) => run(userId, "portfolio-generator", buildportfolioGeneratorPrompt(context), grounded.portfolioFallback(context), looseObjectOutputSchema),
   linkedinOptimizer: (userId: string | undefined, context: any) => run(userId, "linkedin-optimizer", buildlinkedinOptimizerPrompt(context), grounded.linkedinFallback(context), looseObjectOutputSchema),
   followUpMessage: (userId: string | undefined, context: any) => run(userId, "follow-up-message", buildfollowUpPrompt(context), grounded.followUpFallback(context), looseObjectOutputSchema),
+  rewriteBullet: (userId: string | undefined, context: { original: string; answers: Record<string, string>; fallback: string }) =>
+    run(userId, "bullet-rewrite", `Rewrite one resume bullet using ONLY the facts below. Start with a strong past-tense action verb, at most 32 words, no pronouns. Do not add any number, tool, employer or claim that is not given. Return JSON {"bullet": "..."}.
+Original bullet: ${context.original}
+What I did: ${context.answers.did}
+How: ${context.answers.how}
+Result: ${context.answers.result}`, { bullet: context.fallback }, looseObjectOutputSchema),
   generateResumeImprovements: (userId: string | undefined, context: any) => run(userId, "resume-improvement", buildResumeImprovementPrompt(context), grounded.resumeImprovementFallback(context), looseObjectOutputSchema),
   tailorToJD: (userId: string | undefined, context: any) => run(userId, "jd-tailored-resume", buildJDTailoredResumePrompt(context), grounded.jdTailoredResumeFallback(context), looseObjectOutputSchema),
   parseJobText: (userId: string | undefined, context: any) => run(userId, "job-parser", `Extract structured job details from the following raw job description text.
